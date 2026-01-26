@@ -1,53 +1,53 @@
+import logging
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
-from MUSIC.core.mongo import UserDB
+
 from MUSIC import app
-import sys, os
+from MUSIC.core.mongo import user_db
 from config import OWNER_ID
 
-@app.on_message(filters.command("start"))
-async def start_command(client: Client, message: Message):
-    """Handle /start command"""
+# --- Logging Setup ---
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+# --- Bot Welcome and Help ---
+
+@app.on_message(filters.command(["start", "help"]))
+async def start_and_help_command(client: Client, message: Message):
+    """
+    Handles the /start and /help commands, welcoming the user and providing guidance.
+    """
     user_id = message.from_user.id
     username = message.from_user.username
     
-    # Create or update user    
+    # Register the user in the database if they are new
+    if not await user_db.get_user(user_id):
+        await user_db.create_user(user_id, username)
+        logger.info(f"New user started the bot: {username} ({user_id})")
+
     welcome_text = (
-        "🎵 **Audio Queue Bot**\n\n"
-        "📥 Send me audio files or documents\n"
-        "🔧 I'll process them with your settings\n"
-        "📊 Each user has their own queue\n"
-        "🔄 Files processed one by one\n\n"
-        "**Commands:**\n"
-        "• /settings - Customize processing settings\n"
-        "• /stats - Show bot statistics\n"
-        "• /cancel - Cancel current queue\n"
-        "• /queue - Show your queue status\n"
-        "• /help - Show help information\n\n"
-        "**Features:**\n"
-        "✅ Audio feature extraction\n"
-        "✅ Custom compression settings\n"
-        "✅ File renaming & formatting\n"
-        "✅ Custom thumbnails\n"
-        "✅ Progress tracking\n"
-        "✅ Queue management\n"
-        "✅ Admin panel for bot management"
+        "🎧 **Welcome to the Audio Queue Bot!**\n\n"
+        "I can process your audio files one by one in a dedicated queue. Just send me an audio file or document to get started!\n\n"
+        "**Key Features:**\n"
+        "✅ **Personal Queue:** Every user gets their own file processing queue.\n"
+        "✅ **Custom Settings:** Tailor compression, filenames, and more with the `/settings` command.\n"
+        "✅ **Real-time Stats:** Use `/queue` to see the status of your files.\n\n"
+        "Use the buttons below to navigate the bot."
     )
     
     keyboard = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("⚙️ Settings", callback_data="setting_main"),
-            InlineKeyboardButton("📊 Stats", callback_data="user_stats")
+            InlineKeyboardButton("⚙️ My Settings", callback_data="settings_main"),
+            InlineKeyboardButton("📋 My Queue", callback_data="queue_view")
         ],
         [
-            InlineKeyboardButton("❓ Help", callback_data="help_main"),
-            InlineKeyboardButton("📋 Queue", callback_data="view_queue")
+            InlineKeyboardButton("❓ Help & Commands", callback_data="help_commands"),
+            InlineKeyboardButton("🧑‍💻 Source Code", url="https://github.com/legendrinda/RestrictionBot") # Assuming this is the source
         ]
     ])
     
     await message.reply(welcome_text, reply_markup=keyboard)
 
-@app.on_message(filters.command("restart") & filters.user(OWNER_ID))
-async def update(_, message):
-    await message.reply_text("Restarting bot now... ")
-    os.execl(sys.executable, sys.executable, "-m", "MUSIC")
+# Note: The restart command has been removed from this file to consolidate it
+# within the admin module, which provides better feedback and logging.
+# Admins should use the /admin panel to perform a restart.

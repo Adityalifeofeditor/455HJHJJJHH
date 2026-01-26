@@ -1,145 +1,118 @@
-from typing import Dict, Optional, List, Any
 from datetime import datetime
-import config
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+import logging
+from typing import Dict, List, Any, Optional
 
-mongo = MongoCli(config.MONGO_DB)
-db = mongo.settings
-settings_db = db.settings_db
+from motor.motor_asyncio import AsyncIOMotorCollection
+from .base_db import get_collection
 
-# ----------------------------------------------------------- #
+# --- Logging Setup ---
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-def get_default_settings(user_id: int) -> Dict:
-    """Get default settings"""
+# --- Default Settings ---
+
+def _get_default_settings(user_id: int) -> Dict[str, Any]:
+    """
+    Returns a dictionary with the default user settings.
+    """
     return {
         "_id": user_id,
         "user_id": user_id,
         "compression": True,
         "bitrate": "128k",
         "upload_type": "audio",
-        "thumb": None,
         "thumb_url": "",
         "rename_format": "{original}",
-        "remove_text": "",
-        "replace_txt": "",
-        "to_replace": "",
-        "replace_text": "",
-        "replace_with": "",
-        "suffix": "",
-        "prefix": "",
         "caption": None,
-        "caption_header": "",
-        "caption_footer": "",
-        "audio_track": "",
-        "session": None,
-        "chat_id": None,
         "clean_words": [],
         "created_at": datetime.now(),
         "updated_at": datetime.now()
     }
 
-async def get_data(user_id: int) -> Dict:
-    """Get user data"""
-    data = await settings_db.find_one({"_id": user_id})
-    
-    if not data:
-        default_settings = get_default_settings(user_id)
-        await settings_db.insert_one(default_settings)
-        return default_settings
-    
-    # Ensure all default fields exist in the returned data
-    default_settings = get_default_settings(user_id)
-    for key, value in default_settings.items():
-        if key not in data:
-            data[key] = value
-    
-    return data
+# --- Core Settings Functions ---
 
-async def update_settings(user_id: int, updates: Dict):
-    """Update user settings"""
-    updates["updated_at"] = datetime.now()
-    updates["_id"] = user_id
-    
-    await settings_db.update_one(
-        {"_id": user_id},
-        {"$set": updates},
-        upsert=True
-    )
+async def get_user_settings(user_id: int) -> Dict[str, Any]:
+    """
+    Retrieves a user's settings, creating them if they don't exist.
+    """
+    try:
+        settings_collection: AsyncIOMotorCollection = get_collection("settings")
+        user_data = await settings_collection.find_one({"_id": user_id})
 
-async def set_thumbnail(user_id: int, thumb: str):
-    """Set user thumbnail"""
-    await update_settings(user_id, {"thumb": thumb, "thumb_url": thumb})
+        default_settings = _get_default_settings(user_id)
 
-async def set_caption(user_id: int, caption: str):
-    """Set user caption"""
-    await update_settings(user_id, {"caption": caption})
+        if not user_data:
+            await settings_collection.insert_one(default_settings)
+            return default_settings
 
-async def replace_caption(user_id: int, replace_txt: str, to_replace: str):
-    """Set replace caption settings"""
-    await update_settings(user_id, {
-        "replace_txt": replace_txt,
-        "to_replace": to_replace,
-        "replace_text": replace_txt,
-        "replace_with": to_replace
-    })
+        # Merge defaults with existing data to ensure all keys are present
+        return {**default_settings, **user_data}
 
-async def set_session(user_id: int, session: str):
-    """Set user session"""
-    await update_settings(user_id, {"session": session})
+    except Exception as e:
+        logger.error(f"Error getting settings for user {user_id}: {e}")
+        return _get_default_settings(user_id) # Return defaults on error
 
-async def set_channel(user_id: int, chat_id: int):
-    """Set user channel"""
-    await update_settings(user_id, {"chat_id": chat_id})
+async def update_user_settings(user_id: int, updates: Dict[str, Any]) -> bool:
+    """
+    Updates a user's settings with the provided key-value pairs.
+    """
+    try:
+        settings_collection: AsyncIOMotorCollection = get_collection("settings")
+        updates["updated_at"] = datetime.now()
 
-async def clean_words(user_id: int, new_clean_words: List[str]):
-    """Add clean words"""
-    data = await get_data(user_id)
-    if data and data.get("_id"):
-        existing_words = data.get("clean_words", [])
-        if existing_words is None:
-            existing_words = []
-        updated_words = list(set(existing_words + new_clean_words))
-        await update_settings(user_id, {"clean_words": updated_words})
-    else:
-        await update_settings(user_id, {"clean_words": new_clean_words})
+        await settings_collection.update_one(
+            {"_id": user_id},
+            {"$set": updates},
+            upsert=True
+        )
+        logger.info(f"Updated settings for user {user_id}: {list(updates.keys())}")
+        return True
+    except Exception as e:
+        logger.error(f"Error updating settings for user {user_id}: {e}")
+        return False
 
-async def remove_clean_words(user_id: int, words_to_remove: List[str]):
-    """Remove specific clean words"""
-    data = await get_data(user_id)
-    if data and data.get("_id"):
-        existing_words = data.get("clean_words", [])
-        updated_words = [word for word in existing_words if word not in words_to_remove]
-        await update_settings(user_id, {"clean_words": updated_words})
-    else:
-        await update_settings(user_id, {"clean_words": []})
+# --- Specific Setting Modifiers ---
 
-# ----------------------------------------------------------- #
+async def set_thumbnail(user_id: int, thumb_url: str) -> bool:
+    """Sets the user's thumbnail URL."""
+    return await update_user_settings(user_id, {"thumb_url": thumb_url})
 
-async def all_words_remove(user_id: int):
-    """Remove all clean words"""
-    await update_settings(user_id, {"clean_words": None})
+async def remove_thumbnail(user_id: int) -> bool:
+    """Removes the user's thumbnail URL."""
+    return await update_user_settings(user_id, {"thumb_url": ""})
 
-async def remove_thumbnail(user_id: int):
-    """Remove thumbnail"""
-    await update_settings(user_id, {"thumb": None, "thumb_url": ""})
+async def set_caption(user_id: int, caption: str) -> bool:
+    """Sets the user's custom caption."""
+    return await update_user_settings(user_id, {"caption": caption})
 
-async def remove_caption(user_id: int):
-    """Remove caption"""
-    await update_settings(user_id, {"caption": None})
+async def remove_caption(user_id: int) -> bool:
+    """Removes the user's custom caption."""
+    return await update_user_settings(user_id, {"caption": None})
 
-async def remove_replace(user_id: int):
-    """Remove replace settings"""
-    await update_settings(user_id, {
-        "replace_txt": None,
-        "to_replace": None,
-        "replace_text": "",
-        "replace_with": ""
-    })
+async def add_clean_words(user_id: int, new_words: List[str]) -> bool:
+    """Adds words to the user's clean list, ensuring no duplicates."""
+    try:
+        settings = await get_user_settings(user_id)
+        existing_words = set(settings.get("clean_words", []))
+        updated_words = list(existing_words.union(set(new_words)))
+        return await update_user_settings(user_id, {"clean_words": updated_words})
+    except Exception as e:
+        logger.error(f"Error adding clean words for user {user_id}: {e}")
+        return False
 
-async def remove_session(user_id: int):
-    """Remove session"""
-    await update_settings(user_id, {"session": None})
+async def remove_clean_words(user_id: int, words_to_remove: List[str]) -> bool:
+    """Removes specific words from the user's clean list."""
+    try:
+        settings = await get_user_settings(user_id)
+        updated_words = [w for w in settings.get("clean_words", []) if w not in words_to_remove]
+        return await update_user_settings(user_id, {"clean_words": updated_words})
+    except Exception as e:
+        logger.error(f"Error removing clean words for user {user_id}: {e}")
+        return False
 
-async def remove_channel(user_id: int):
-    """Remove channel"""
-    await update_settings(user_id, {"chat_id": None})
+async def clear_all_clean_words(user_id: int) -> bool:
+    """Removes all words from the user's clean list."""
+    return await update_user_settings(user_id, {"clean_words": []})

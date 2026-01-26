@@ -1,68 +1,66 @@
-import  json, requests
-from config import BOT_OWNER_ID,BOT_TOKEN
 import logging
+import platform
+from datetime import datetime
+from pyrogram import Client
+from pyrogram.types import BotCommand, BotCommandScopeDefault, BotCommandScopeChat
 
+from config import OWNER_ID
+
+# --- Logging Setup ---
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-#-- notify owner
-def bot_notify_owner():
-    """Notify owner on restart"""
+# --- Bot Commands Definition ---
+
+# Define the commands available to all users
+GENERAL_COMMANDS = [
+    BotCommand("start", "🚀 Start the bot & get help"),
+    BotCommand("settings", "⚙️ Configure your personal settings"),
+    BotCommand("queue", "📋 View your file queue"),
+    BotCommand("cancel", "❌ Clear your queue"),
+]
+
+# Define the extended list of commands for admins
+ADMIN_COMMANDS = GENERAL_COMMANDS + [
+    BotCommand("admin", "👑 Access the admin control panel"),
+]
+
+# --- Main Setup Function ---
+
+async def setup_bot(app: Client):
+    """
+    This function is called on bot startup to perform essential setup tasks:
+    1. Set the bot's commands for different user scopes (default and admin).
+    2. Send a notification to the bot owner confirming the bot has started.
+    """
     try:
-        requests.post(
-            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-            json={
-                "chat_id": OWNER_ID,
-                "text": f"✅ Audio Queue Bot Restarted\n\n"
-                       f"📅 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-                       f"🐍 Python {platform.python_version()}\n"
-                       f"🖥 {platform.system()} {platform.release()}\n"
-                       f"👑 Admins: {len(ADMIN_IDS)}\n"
-                       f"⚙️ New Features: Settings & Admin Panel"
-            },
-            timeout=10
-        )
+        # Set the general commands for all users
+        await app.set_bot_commands(GENERAL_COMMANDS, scope=BotCommandScopeDefault())
+
+        # Set the extended command list for the bot owner
+        if OWNER_ID:
+            await app.set_bot_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=OWNER_ID))
+
+        logger.info("Successfully set bot commands.")
+
     except Exception as e:
-        logger.error(f"Owner notification failed: {e}")
-      
-#-- SET COMMANDS
+        logger.error(f"Failed to set bot commands due to an error: {e}", exc_info=True)
 
-def bot_set_commands():
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/setMyCommands"
+    try:
+        # Send a startup notification message to the owner
+        if OWNER_ID:
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            python_version = platform.python_version()
+            system_info = f"{platform.system()} {platform.release()}"
 
-    # General users ke liye commands
-    general_commands = [
-        {"command": "start", "description": "✅ Check Alive the Bot"},
-        {"command": "stop", "description": "🚫 Stop the ongoing process"},
-        {"command": "id", "description": "🆔 Get Your ID"},
-        {"command": "info", "description": "ℹ️ Check Your Information"},
-        {"command": "cookies", "description": "📁 Upload YT Cookies"},
-        {"command": "y2t", "description": "🔪 YouTube → .txt Converter"},
-        {"command": "ytm", "description": "🎶 YouTube → .mp3 downloader"},
-        {"command": "t2t", "description": "📟 Text → .txt Generator"},
-        {"command": "t2h", "description": "🌐 .txt → .html Converter"},
-        {"command": "logs", "description": "👁️ View Bot Activity"},
-    ]
-    # Owner ke liye extra commands
-    owner_commands = general_commands + [
-        {"command": "broadcast", "description": "📢 Broadcast to All Users"},
-        {"command": "broadusers", "description": "👨‍❤️‍👨 All Broadcasting Users"},
-        {"command": "addauth", "description": "▶️ Add Authorisation"},
-        {"command": "rmauth", "description": "⏸️ Remove Authorisation "},
-        {"command": "users", "description": "👨‍👨‍👧‍👦 All Premium Users"},
-        {"command": "reset", "description": "✅ Reset the Bot"}
-    ]
+            startup_message = (
+                "✅ **Bot has successfully started!**\n\n"
+                f"**Timestamp:** `{timestamp}`\n"
+                f"**Python Version:** `{python_version}`\n"
+                f"**System:** `{system_info}`"
+            )
+            await app.send_message(OWNER_ID, startup_message)
+            logger.info(f"Startup notification sent to owner ({OWNER_ID}).")
 
-    # General users ke liye set commands (scope default)
-    requests.post(url, json={
-        "commands": general_commands,
-        "scope": {"type": "default"},
-        "language_code": "en"
-    })
-
-    # Owner ke liye set commands (scope user)
-    requests.post(url, json={
-        "commands": owner_commands,
-        "scope": {"type": "chat", "chat_id": OWNER},  # OWNER variable me chat id hona chahiye
-        "language_code": "en"
-    })
-
+    except Exception as e:
+        logger.error(f"Failed to send startup notification to the owner: {e}", exc_info=True)
