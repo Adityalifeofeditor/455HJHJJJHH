@@ -42,7 +42,7 @@ async def sumit_boot():
 
     # ---------------------------- boot Owner ---------------------------- #
     try:
-        setup_bot()
+        setup_bot(app)
         log.info("📦 Message sent to owner successfully\n")
     except Exception as e:
         log.error(f"❌ Failed to boot: {e}")
