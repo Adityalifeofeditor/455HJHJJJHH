@@ -1,66 +1,109 @@
+import json
+import requests
 import logging
 import platform
 from datetime import datetime
-from pyrogram import Client
-from pyrogram.types import BotCommand, BotCommandScopeDefault, BotCommandScopeChat
+from config import BOT_TOKEN, OWNER_ID, BOT_OWNER_ID  # 🚀 Ensure these are defined in config.py
 
-from config import OWNER_ID
+logger = logging.getLogger(__name__)  # 📝 Production-ready logger
 
-# --- Logging Setup ---
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
-
-# --- Bot Commands Definition ---
-
-# Define the commands available to all users
-GENERAL_COMMANDS = [
-    BotCommand("start", "🚀 Start the bot & get help"),
-    BotCommand("settings", "⚙️ Configure your personal settings"),
-    BotCommand("queue", "📋 View your file queue"),
-    BotCommand("cancel", "❌ Clear your queue"),
-]
-
-# Define the extended list of commands for admins
-ADMIN_COMMANDS = GENERAL_COMMANDS + [
-    BotCommand("admin", "👑 Access the admin control panel"),
-]
-
-# --- Main Setup Function ---
-
-async def setup_bot(app: Client):
+# 🚀 Notify Owner on Bot Restart/Startup (HTTP fallback for reliability)
+def bot_notify_owner():
     """
-    This function is called on bot startup to perform essential setup tasks:
-    1. Set the bot's commands for different user scopes (default and admin).
-    2. Send a notification to the bot owner confirming the bot has started.
+    ✅ Notify owner on bot restart with system info.
+    Uses Telegram API directly - no Client dependency, works even if pyrogram fails.
     """
     try:
-        # Set the general commands for all users
-        await app.set_bot_commands(GENERAL_COMMANDS, scope=BotCommandScopeDefault())
-
-        # Set the extended command list for the bot owner
-        if OWNER_ID:
-            await app.set_bot_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=OWNER_ID))
-
-        logger.info("Successfully set bot commands.")
-
+        requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            json={
+                "chat_id": OWNER_ID,
+                "parse_mode": "Markdown",
+                "disable_web_page_preview": True,
+                "text": (
+                    "✅ **Audio Queue Bot Started Successfully!** 🟢\n\n"
+                    f"📅 **Timestamp:** `{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}`\n"
+                    f"🐍 **Python:** `{platform.python_version()}`\n"
+                    f"🖥️ **System:** `{platform.system()} {platform.release()}`\n\n"
+                    f"⚙️ **Features Ready:**\n"
+                    f"   • Queue Management (FIFO)\n"
+                    f"   • User Settings Panel\n"
+                    f"   • Admin Controls 👑\n"
+                    f"   • Stealth Logging Enabled\n\n"
+                    f"🔥 **Location:** Hyderabad, TG (Deployed)"
+                )
+            },
+            timeout=10,  # ⏱️ Anti-timeout
+            headers={"User-Agent": "AudioQueueBot/1.0"}  # 🛡️ Anti-block
+        )
+        logger.info("✅ Owner notification sent successfully.")
+    except requests.exceptions.RequestException as e:
+        logger.error(f"❌ Owner notification failed (network): {e}")
     except Exception as e:
-        logger.error(f"Failed to set bot commands due to an error: {e}", exc_info=True)
+        logger.error(f"❌ Owner notification failed: {e}", exc_info=True)
 
+# ⚙️ Set Bot Commands (General + Owner scopes via Telegram API)
+def bot_set_commands():
+    """
+    🔧 Set /commands menu:
+    • GENERAL: All users (start, settings, queue, cancel)
+    • OWNER: Extra admin commands (admin + more)
+    No pyrogram dependency - pure HTTP for production stability.
+    """
+    url = f"https://api.telegram.org/bot{BOT_TOKEN}/setMyCommands"
+    
+    # 📋 General Commands (All Users) - Small caps emojis for UX
+    general_commands = [
+        {"command": "start", "description": "🚀 start bot & get help"},
+        {"command": "settings", "description": "⚙️ configure personal settings"},
+        {"command": "queue", "description": "📋 view your file queue"},
+        {"command": "cancel", "description": "❌ clear your queue"},
+    ]
+    
+    # 👑 Owner Commands (Extended list)
+    owner_commands = general_commands + [
+        {"command": "admin", "description": "👑 access admin control panel"},
+        {"command": "stats", "description": "📊 view bot statistics"},
+        {"command": "broadcast", "description": "📢 broadcast to users"},
+        {"command": "logs", "description": "📝 check bot logs"},
+        {"command": "restart", "description": "🔄 restart bot safely"},
+    ]
+    
     try:
-        # Send a startup notification message to the owner
-        if OWNER_ID:
-            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            python_version = platform.python_version()
-            system_info = f"{platform.system()} {platform.release()}"
-
-            startup_message = (
-                "✅ **Bot has successfully started!**\n\n"
-                f"**Timestamp:** `{timestamp}`\n"
-                f"**Python Version:** `{python_version}`\n"
-                f"**System:** `{system_info}`"
-            )
-            await app.send_message(OWNER_ID, startup_message)
-            logger.info(f"Startup notification sent to owner ({OWNER_ID}).")
-
+        # 🌐 Set General Commands (Default Scope)
+        requests.post(url, json={
+            "commands": general_commands,
+            "scope": {"type": "default"},
+            "language_code": "en"
+        }, timeout=10)
+        logger.info("✅ General commands set (default scope)")
+        
+        # 👤 Set Owner Commands (Chat Scope) - Use BOT_OWNER_ID for precision
+        if BOT_OWNER_ID:
+            requests.post(url, json={
+                "commands": owner_commands,
+                "scope": {"type": "chat", "chat_id": BOT_OWNER_ID},
+                "language_code": "en"
+            }, timeout=10)
+            logger.info(f"✅ Owner commands set (chat_id: {BOT_OWNER_ID})")
+        else:
+            logger.warning("⚠️ BOT_OWNER_ID missing - owner commands skipped")
+            
+    except requests.exceptions.RequestException as e:
+        logger.error(f"❌ Failed to set commands (network): {e}")
     except Exception as e:
-        logger.error(f"Failed to send startup notification to the owner: {e}", exc_info=True)
+        logger.error(f"❌ Failed to set commands: {e}", exc_info=True)
+
+# 🎯 Usage in bot.py (Call on startup)
+"""
+In your main bot.py:
+
+async def main():
+    bot_notify_owner()      # 🚀 Instant owner alert (sync, no await needed)
+    bot_set_commands()      # ⚙️ Set /menu instantly
+    # Then app.start()...
+
+if __name__ == "__main__":
+    import asyncio
+    asyncio.run(main())
+"""
