@@ -10,7 +10,11 @@ logger = logging.getLogger(__name__)
 @app.on_message(filters.command("help"))
 async def help_command(client: Client, message: Message):
     """Handle /help command"""
-    await bot.handle_help(message)
+    about_text = (
+        "🤖 **Audio Queue Bot**\n\n"
+        "A powerful audio processing bot with queue management system.\n\n")
+    await message.reply(about_text)
+
 
 @app.on_message(filters.command("ping"))
 async def ping_command(client: Client, message: Message):
