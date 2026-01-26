@@ -22,36 +22,41 @@
 audio_queue_bot
 
 
-MUSIC_BOT/
+├── app.py
+├── app.json
+├── alive.py
 ├── config.py
-├── __main__.py
 ├── script.py
 ├── requirements.txt
-├── 📂 core/
+├── Dockerfile
+├── Procfile
+├── README.md
+├── heroku.yml
+├── 📂MUSIC_BOT/
 │   ├── __init__.py
-│   ├── utils.py
-│   ├── extractor.py
-│   ├── processors/
+│   ├── __main__.py
+│   ├── 📂 modules/
 │   │   ├── __init__.py
-│   │   ├── audio_processor.py
-│   │   └── file_processor.py
-│   └── mongo/
-│       ├── __init__.py
-│       ├── base_db.py
-│       ├── user_db.py
-│       ├── admin_db.py
-│       ├── queue_db.py
-│       └── settings_db.py
-├── 📂 modules/
-│   ├── __init__.py
-│   ├── bot.py
-│   ├── admin.py
-│   ├── settings.py
-│   ├── callback.py
-│   ├── queue.py
-│   └── start.py
-└── 📂 handlers/
-    ├── __init__.py
-    ├── audio_handler.py
-    └── command_handler.py
+│   │   ├── bot.py
+│   │   ├── admin.py
+│   │   ├── settings.py
+│   │   ├── callback.py
+│   │   ├── queue.py
+│   │   └── start.py
+
+│   ├── 📂 core/
+│   │   ├── __init__.py
+│   │   ├── utils.py
+│   │   ├── extractor.py
+│   │   ├── 📂processors/
+│   │   │   ├── __init__.py
+│   │   │   ├── audio_processor.py
+│   │   │   └── file_processor.py
+│   │   └── 📂mongo/
+│              ├── __init__.py
+│              ├── base_db.py
+│              ├── user_db.py
+│              ├── admin_db.py
+│              ├── queue_db.py
+│              └── settings_db.py
 ```
