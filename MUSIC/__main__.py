@@ -5,7 +5,8 @@ import traceback
 
 from pyrogram import idle
 from MUSIC.modules import ALL_MODULES
-from MUSIC.modules.setup import setup_bot
+from MUSIC.modules.setup import bot_set_commands,bot_notify_owner
+
 # ---------------------------- Logging Setup ---------------------------- #
 logging.basicConfig(
     level=logging.INFO,
@@ -40,22 +41,29 @@ async def sumit_boot():
     except Exception as e:
         log.error(f"❌ Critical error while importing modules: {e}")
 
-    # ---------------------------- boot Owner ---------------------------- #
+    # ---------------------------- Notify Owner ---------------------------- #
     try:
-        setup_bot(app)
+        bot_notify_owner()
         log.info("📦 Message sent to owner successfully\n")
     except Exception as e:
-        log.error(f"❌ Failed to boot: {e}")
+        log.error(f"❌ Failed to notify owner: {e}")
+
+    # ---------------------------- Set Commands ---------------------------- #
+    try:
+        bot_set_commands()
+        log.info("📦 Bot commands set successfully\n")
+    except Exception as e:
+        log.error(f"❌ Failed to set bot commands: {e}")
 
     # ---------------------------- ASCII Banner ---------------------------- #
     try:
         log.info(r"""
- ██████╗  ██████╗ ████████╗
- ██╔══██╗██╔═══██╗╚══██╔══╝
- ██████╔╝██║   ██║   ██║   
- ██╔══██╗██║   ██║   ██║   
- ██████╔╝╚██████╔╝   ██║   
- ╚═════╝  ╚═════╝    ╚═╝   
+███╗   ███╗ ██╗   ██╗ ███████╗ ██╗  ██████╗ 
+████╗ ████║ ██║   ██║ ██╔════╝ ██║ ██╔════╝ 
+██╔████╔██║ ██║   ██║ ███████╗ ██║ ██║      
+██║╚██╔╝██║ ██║   ██║ ╚════██║ ██║ ██║      
+██║ ╚═╝ ██║ ╚██████╔╝ ███████║ ██║ ╚██████╗ 
+╚═╝     ╚═╝  ╚═════╝  ╚══════╝ ╚═╝  ╚═════╝
         """)
     except Exception as e:
         log.error(f"❌ Error printing ASCII banner: {e}")
