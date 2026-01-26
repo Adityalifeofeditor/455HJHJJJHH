@@ -34,24 +34,28 @@ audio_queue_bot
 ├── heroku.yml
 ├── 📂MUSIC_BOT/
 │   ├── __init__.py
-│   ├── __main__.py
+│   └── __main__.py
 │   ├── 📂 modules/
-│   │   ├── __init__.py
-│   │   ├── bot.py
-│   │   ├── admin.py
-│   │   ├── settings.py
-│   │   ├── callback.py
-│   │   ├── queue.py
-│   │   └── start.py
-
+│       ├── __init__.py
+│       ├── bot.py
+│       ├── admin.py
+│       ├── settings.py
+│       ├── callback.py
+│       ├── queue.py
+│       └── start.py
+│       └──broadcast.py
+│       └──button.py
+│       └──setup.py
+│
 │   ├── 📂 core/
-│   │   ├── __init__.py
-│   │   ├── utils.py
-│   │   ├── extractor.py
+│       ├── __init__.py
+│       ├── utils.py
+│       └── extractor.py
+│
 │   │   ├── 📂processors/
-│   │   │   ├── __init__.py
-│   │   │   ├── audio_processor.py
-│   │   │   └── file_processor.py
+│           ├── __init__.py
+│           ├── audio_processor.py
+│           └── file_processor.py
 │   │   └── 📂mongo/
 │              ├── __init__.py
 │              ├── base_db.py
