@@ -1,5 +1,5 @@
 import  json, requests
-from config import BOT_OWNER_ID,BOT_TOKEN
+from config import OWNER_ID, BOT_TOKEN
 import logging
 
 logger = logging.getLogger(__name__)

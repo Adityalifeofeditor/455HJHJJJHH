@@ -1,6 +1,6 @@
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
-from MUSIC.core.mongo import UserDB
+from MUSIC.core.mongo.user_db import UserDB
 from MUSIC import app
 import sys, os
 from config import OWNER_ID
