@@ -1,87 +1,72 @@
 import asyncio
-import importlib
 import logging
-import traceback
-
+import importlib
 from pyrogram import idle
+
+from MUSIC import app
 from MUSIC.modules import ALL_MODULES
-from MUSIC.modules.setup import bot_set_commands,bot_notify_owner
+from MUSIC.modules.setup import setup_bot
+from MUSIC.core.mongo.db_connection import connect_to_mongo
 
-# ---------------------------- Logging Setup ---------------------------- #
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-)
+# --- Logging Setup ---
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
-log = logging.getLogger(__name__)
+# --- Main Startup Sequence ---
+async def main():
+    """
+    The main entry point for the bot.
+    This function handles the complete startup sequence:
+    1. Connect to the MongoDB database.
+    2. Start the Pyrogram client.
+    3. Import all application modules.
+    4. Run the post-start setup tasks (setting commands, notifying owner).
+    5. Wait for the bot to be stopped.
+    """
+    logger.info("="*30)
+    logger.info("🚀 STARTING BOT 🚀")
+    logger.info("="*30)
 
-# ---------------------------- Event Loop ---------------------------- #
-loop = asyncio.get_event_loop()
+    # 1. Connect to the database
+    await connect_to_mongo()
 
+    # 2. Start the Pyrogram client
+    logger.info("Starting Pyrogram client...")
+    await app.start()
+    logger.info("✅ Pyrogram client started.")
 
-# ---------------------------- Bot Boot ---------------------------- #
-async def sumit_boot():
-    try:
-        log.info("=" * 50)
-        log.info("📦 Attempting to import modules...\n")
+    # 3. Import all modules
+    logger.info("Importing modules...")
+    for module in ALL_MODULES:
+        try:
+            importlib.import_module(f"MUSIC.modules.{module}")
+        except Exception as e:
+            logger.error(f"❌ Failed to import module {module}: {e}", exc_info=True)
+    logger.info("✅ All modules imported.")
 
-        for module in ALL_MODULES:
-            try:
-                importlib.import_module(f"MUSIC.modules.{module}")
-                # log.info(f"✅ {module} imported successfully")
-            except Exception as e:
-                log.error(
-                    f"❌ Error importing {module}: {e}\n"
-                    f"{traceback.format_exc()}"
-                )
+    # 4. Run post-start setup
+    logger.info("Running post-start setup...")
+    await setup_bot(app)
+    logger.info("✅ Post-start setup complete.")
 
-        log.info("✅ All modules imported successfully!")
-        log.info("=" * 50)
+    logger.info("="*30)
+    logger.info("🤖 Bot is now online and ready! 🤖")
+    logger.info("="*30)
 
-    except Exception as e:
-        log.error(f"❌ Critical error while importing modules: {e}")
-
-    # ---------------------------- Notify Owner ---------------------------- #
-    try:
-        bot_notify_owner()
-        log.info("📦 Message sent to owner successfully\n")
-    except Exception as e:
-        log.error(f"❌ Failed to notify owner: {e}")
-
-    # ---------------------------- Set Commands ---------------------------- #
-    try:
-        bot_set_commands()
-        log.info("📦 Bot commands set successfully\n")
-    except Exception as e:
-        log.error(f"❌ Failed to set bot commands: {e}")
-
-    # ---------------------------- ASCII Banner ---------------------------- #
-    try:
-        log.info(r"""
-███╗   ███╗ ██╗   ██╗ ███████╗ ██╗  ██████╗ 
-████╗ ████║ ██║   ██║ ██╔════╝ ██║ ██╔════╝ 
-██╔████╔██║ ██║   ██║ ███████╗ ██║ ██║      
-██║╚██╔╝██║ ██║   ██║ ╚════██║ ██║ ██║      
-██║ ╚═╝ ██║ ╚██████╔╝ ███████║ ██║ ╚██████╗ 
-╚═╝     ╚═╝  ╚═════╝  ╚══════╝ ╚═╝  ╚═════╝
-        """)
-    except Exception as e:
-        log.error(f"❌ Error printing ASCII banner: {e}")
-
-    print("»»»» ʙᴏᴛ ᴅᴇᴘʟᴏʏ sᴜᴄᴄᴇssғᴜʟʟʏ ✨ 🎉")
-
+    # 5. Wait for the bot to be stopped
     await idle()
 
-    print("»» ɢᴏᴏᴅ ʙʏᴇ ! sᴛᴏᴘᴘɪɴɢ ʙᴏᴛ.")
+    # --- Shutdown Sequence ---
+    logger.info("="*30)
+    logger.info("🔴 SHUTTING DOWN BOT 🔴")
+    logger.info("="*30)
+    await app.stop()
+    logger.info("✅ Bot has been stopped.")
 
-
-# ---------------------------- Main Entry ---------------------------- #
 if __name__ == "__main__":
     try:
-        loop.run_until_complete(sumit_boot())
-    except KeyboardInterrupt:
-        log.warning("🛑 Service stopped by user")
+        asyncio.get_event_loop().run_until_complete(main())
+    except (KeyboardInterrupt, SystemExit):
+        logger.warning("Bot shutdown initiated.")
     except Exception as e:
-        log.error(f"❌ Fatal error while running bot: {e}")
-
-# ------------------------------------------------------------------ #
+        logger.critical(f"❌ A fatal error occurred during bot execution: {e}", exc_info=True)

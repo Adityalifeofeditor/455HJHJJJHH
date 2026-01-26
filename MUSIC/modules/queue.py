@@ -12,7 +12,7 @@ from pyrogram.errors import FloodWait, MessageNotModified
 from MUSIC import app
 from MUSIC.core.mongo import queue_db, user_db, settings_db
 from MUSIC.core.processors import audio_processor, file_processor
-from MUSIC.core.utils import human_readable_size, progress_bar, calculate_eta
+from MUSIC.core.utils import human_readable_size, progress_bar, calculate_eta, flood_control
 from config import DOWNLOAD_DIR, ENABLE_AUDIO_FEATURES
 
 # --- Logging Setup ---
@@ -34,6 +34,7 @@ def format_queue_for_display(queue_items: List[Dict[str, Any]]) -> str:
         lines.append(f"\n...and {len(queue_items) - 5} more.")
     return "\n".join(lines)
 
+@flood_control
 async def update_status_message(message: Message, text: str):
     """Safely updates a message text."""
     try:
