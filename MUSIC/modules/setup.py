@@ -62,7 +62,7 @@ def bot_set_commands():
     # Owner ke liye set commands (scope user)
     requests.post(url, json={
         "commands": owner_commands,
-        "scope": {"type": "chat", "chat_id": OWNER},  # OWNER variable me chat id hona chahiye
+        "scope": {"type": "chat", "chat_id": OWNER_ID},  # OWNER variable me chat id hona chahiye
         "language_code": "en"
     })
 
