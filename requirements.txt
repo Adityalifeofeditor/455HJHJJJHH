@@ -1,0 +1,16 @@
+pyrofork
+tgcrypto
+requests
+motor
+pytz
+hachoir
+aiofiles
+aiohttp
+ffmpeg
+
+Flask
+gunicorn
+Jinja2
+werkzeug
+itsdangerous
+aiohttp
