@@ -45,7 +45,7 @@ async def get_system_stats() -> dict:
 
 # --- Main Admin Command ---
 
-@Client.on_message(filters.command("admin") & filters.user(ADMIN_IDS))
+@app.on_message(filters.command("admin") & filters.user(ADMIN_IDS))
 async def admin_panel_command(client: Client, message: Message):
     """Displays the main admin control panel."""
     await _show_admin_panel(message)
