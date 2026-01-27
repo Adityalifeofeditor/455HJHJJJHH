@@ -1,0 +1,6 @@
+# Pyrogram session files
+*.session
+
+# Python bytecode
+__pycache__/
+*.pyc
