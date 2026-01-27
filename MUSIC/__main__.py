@@ -1,11 +1,20 @@
 import asyncio
-import importlib
 import logging
 import traceback
 
 from pyrogram import idle
-from MUSIC.modules import ALL_MODULES
-from MUSIC.modules.setup import bot_set_commands,bot_notify_owner
+
+# Statically import all modules for faster startup
+from MUSIC.modules import admin
+from MUSIC.modules import broadcast
+from MUSIC.modules import button
+from MUSIC.modules import callback
+from MUSIC.modules import command_handler
+from MUSIC.modules import queue
+from MUSIC.modules import settings
+from MUSIC.modules import setup
+from MUSIC.modules import start
+from MUSIC.modules.setup import bot_set_commands, bot_notify_owner
 
 # ---------------------------- Logging Setup ---------------------------- #
 logging.basicConfig(
@@ -23,23 +32,11 @@ loop = asyncio.get_event_loop()
 async def sumit_boot():
     try:
         log.info("=" * 50)
-        log.info("📦 Attempting to import modules...\n")
-
-        for module in ALL_MODULES:
-            try:
-                importlib.import_module(f"MUSIC.modules.{module}")
-                # log.info(f"✅ {module} imported successfully")
-            except Exception as e:
-                log.error(
-                    f"❌ Error importing {module}: {e}\n"
-                    f"{traceback.format_exc()}"
-                )
-
         log.info("✅ All modules imported successfully!")
         log.info("=" * 50)
 
     except Exception as e:
-        log.error(f"❌ Critical error while importing modules: {e}")
+        log.error(f"❌ Critical error during module import phase: {e}")
 
     # ---------------------------- Notify Owner ---------------------------- #
     try:
