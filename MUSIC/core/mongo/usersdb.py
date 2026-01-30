@@ -1,8 +1,8 @@
-from config import MONGO_DB
+from config import MONGO_URI
 from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
 
 
-mongo = MongoCli(MONGO_DB)
+mongo = MongoCli(MONGO_URI)
 db = mongo.users
 db = db.users_db
 
@@ -10,38 +10,32 @@ db = db.users_db
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  # Bolt ⚡: Optimized using distinct() to fetch only the required field from all documents.
+  # This is much faster and memory-efficient than manual iteration.
+  return await db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  # Bolt ⚡: Optimized from O(N) to O(1) by using find_one() instead of fetching all users into a list.
+  # This significantly reduces database load and memory usage as the user base grows.
+  res = await db.users.find_one({"user": user})
+  return bool(res)
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  # Bolt ⚡: Optimized to use update_one with upsert=True.
+  # This performs the existence check and insertion in a single database operation.
+  await db.users.update_one(
+    {"user": user},
+    {"$setOnInsert": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  # Bolt ⚡: Optimized to delete the user directly.
+  # MongoDB handles the case where the user doesn't exist efficiently.
+  await db.users.delete_one({"user": user})
