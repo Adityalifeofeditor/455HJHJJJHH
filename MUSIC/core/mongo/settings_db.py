@@ -1,11 +1,10 @@
 from typing import Dict, Optional, List, Any
 from datetime import datetime
 import config
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-mongo = MongoCli(config.MONGO_DB)
-db = mongo.settings
-settings_db = db.settings_db
+# Use centralized connection
+settings_db = db.get_collection("settings_db")
 
 # ----------------------------------------------------------- #
 
