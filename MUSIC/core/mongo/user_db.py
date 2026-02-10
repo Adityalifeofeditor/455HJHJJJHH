@@ -60,12 +60,44 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
+        """Get all users (Slow - use with caution)"""
         if not await db.is_connected():
             return []
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs using distinct (Fast)"""
+        if not await db.is_connected():
+            return []
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
+
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users (Fast)"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Count premium users (Fast)"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Count banned users (Fast)"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:

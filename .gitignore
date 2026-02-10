@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.session
+test_import.py
+test_import.pyc
+test_db.py
+test_db.pyc
