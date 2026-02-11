@@ -2,17 +2,18 @@ import os
 from typing import List
 
 # Bot Configuration
-API_ID = int(os.getenv("API_ID", 27169529))
-API_HASH = os.getenv("API_HASH", "5d67602a4e0bbfabe669c0febeaf63b6")
-BOT_TOKEN = os.getenv("BOT_TOKEN", "8574806355:AAGOXL5nDpzMvaEdhBAR_4vw3N2NXDABuJs")
+API_ID = int(os.getenv("API_ID", "12345"))
+API_HASH = os.getenv("API_HASH", "your_api_hash")
+BOT_TOKEN = os.getenv("BOT_TOKEN", "your_bot_token")
 
 # Owner & Admins
-OWNER_ID = int(os.getenv("OWNER_ID", 6441347235))
-BOT_OWNER_ID = int(os.getenv("BOT_OWNER_ID", 6441347235))
+OWNER_ID = int(os.getenv("OWNER_ID", "12345678"))
+BOT_OWNER_ID = int(os.getenv("BOT_OWNER_ID", "12345678"))
 ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", str(OWNER_ID)).split() if x]
 
 # Database
-MONGO_URI = os.getenv("MONGO_URI", "mongodb+srv://adam822728:iP9ESt5vyfwDRxNB@cluster0.r82vfuz.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+MONGO_DB = MONGO_URI  # Alias for backward compatibility
 DB_NAME = os.getenv("DB_NAME", "audio_bot")
 
 # Paths
