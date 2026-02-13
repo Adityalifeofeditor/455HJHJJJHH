@@ -66,6 +66,24 @@ class UserDB:
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users"""
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Count premium users"""
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Count banned users"""
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
