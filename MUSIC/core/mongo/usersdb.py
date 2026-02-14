@@ -1,47 +1,36 @@
 from config import MONGO_DB
 from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+# Isolated connection for legacy users database structure
+_mongo_client = MongoCli(MONGO_DB)
+_users_db = _mongo_client.users
+# Original code used the 'users' collection within the 'users_db' context
+_collection = _users_db.users_db.users
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Fetch all user IDs using native distinct() for performance."""
+  return await _collection.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  """O(1) existence check using find_one instead of loading all users."""
+  return await _collection.find_one({"user": user}) is not None
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Atomic add using update_one with upsert=True."""
+  await _collection.update_one(
+      {"user": user},
+      {"$set": {"user": user}},
+      upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Native delete operation."""
+  await _collection.delete_one({"user": user})

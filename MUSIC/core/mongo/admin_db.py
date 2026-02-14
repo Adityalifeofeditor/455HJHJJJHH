@@ -57,3 +57,19 @@ class AdminDB:
         users_col = db.get_collection("users")
         cursor = users_col.find({"is_banned": True})
         return await cursor.to_list(length=None)
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Native count for premium users"""
+        if not await db.is_connected():
+            return 0
+        users_col = db.get_collection("users")
+        return await users_col.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Native count for banned users"""
+        if not await db.is_connected():
+            return 0
+        users_col = db.get_collection("users")
+        return await users_col.count_documents({"is_banned": True})
