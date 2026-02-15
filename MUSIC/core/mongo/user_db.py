@@ -60,12 +60,40 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
+        """
+        Get all users
+        ⚡ Bolt: Warning - this loads ALL users into memory.
+        Use count_users() for stats or get_user_ids() for IDs.
+        """
         if not await db.is_connected():
             return []
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users(filter_query: Dict = None) -> int:
+        """
+        ⚡ Bolt Optimization: Count users with optional filter using native MongoDB operation.
+        Avoids loading all documents into memory.
+        """
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filter_query or {})
+
+    @staticmethod
+    async def get_user_ids() -> List[int]:
+        """
+        ⚡ Bolt Optimization: Get all user IDs using native distinct() operation.
+        Much faster and more memory-efficient than fetching full documents.
+        """
+        if not await db.is_connected():
+            return []
+
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
