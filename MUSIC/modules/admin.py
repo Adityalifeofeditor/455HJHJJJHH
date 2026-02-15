@@ -306,21 +306,23 @@ class AdminHandler:
             
             broadcast_text = response.text
             
-            # Get all users
-            users = await UserDB.get_all_users()
+            # Get all user IDs
+            # ⚡ Bolt Optimization: Use get_user_ids() which uses native distinct()
+            # instead of loading full documents into memory.
+            user_ids = await UserDB.get_user_ids()
+            total_users = len(user_ids)
             
             # Send to each user
             success = 0
             failed = 0
             
             progress_msg = await message.reply(
-                f"📤 Sending broadcast to {len(users)} users...\n"
+                f"📤 Sending broadcast to {total_users} users...\n"
                 f"✅ Successful: {success}\n"
                 f"❌ Failed: {failed}"
             )
             
-            for user in users:
-                user_id = user.get("user_id")
+            for user_id in user_ids:
                 try:
                     await self.app.send_message(user_id, broadcast_text)
                     success += 1
@@ -331,7 +333,7 @@ class AdminHandler:
                 if (success + failed) % 10 == 0:
                     try:
                         await progress_msg.edit_text(
-                            f"📤 Sending broadcast to {len(users)} users...\n"
+                            f"📤 Sending broadcast to {total_users} users...\n"
                             f"✅ Successful: {success}\n"
                             f"❌ Failed: {failed}"
                         )
@@ -343,7 +345,7 @@ class AdminHandler:
                 f"📊 **Results:**\n"
                 f"• ✅ Successful: {success} users\n"
                 f"• ❌ Failed: {failed} users\n"
-                f"• 📨 Total: {len(users)} users\n\n"
+                f"• 📨 Total: {total_users} users\n\n"
                 f"📝 **Message:**\n{broadcast_text[:200]}..."
             )
             
@@ -506,10 +508,10 @@ class AdminHandler:
             uptime = time.time() - db.start_time if hasattr(db, 'start_time') else 0
             
             # User stats
-            users = await UserDB.get_all_users()
-            total_users = len(users)
-            total_premium = len([u for u in users if u.get("is_premium")])
-            total_banned = len([u for u in users if u.get("is_banned")])
+            # ⚡ Bolt Optimization: Use native count_users() instead of loading all users into memory
+            total_users = await UserDB.count_users()
+            total_premium = await UserDB.count_users({"is_premium": True})
+            total_banned = await UserDB.count_users({"is_banned": True})
             
             # Queue stats (simplified)
             from MUSIC.core.mongo.queue_db import QueueDB
