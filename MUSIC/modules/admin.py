@@ -306,8 +306,8 @@ class AdminHandler:
             
             broadcast_text = response.text
             
-            # Get all users
-            users = await UserDB.get_all_users()
+            # Get all user IDs (optimized: only fetching IDs, not full documents)
+            users = await UserDB.get_user_ids()
             
             # Send to each user
             success = 0
@@ -319,8 +319,7 @@ class AdminHandler:
                 f"❌ Failed: {failed}"
             )
             
-            for user in users:
-                user_id = user.get("user_id")
+            for user_id in users:
                 try:
                     await self.app.send_message(user_id, broadcast_text)
                     success += 1
@@ -505,11 +504,10 @@ class AdminHandler:
             from MUSIC.core.mongo import db
             uptime = time.time() - db.start_time if hasattr(db, 'start_time') else 0
             
-            # User stats
-            users = await UserDB.get_all_users()
-            total_users = len(users)
-            total_premium = len([u for u in users if u.get("is_premium")])
-            total_banned = len([u for u in users if u.get("is_banned")])
+            # User stats (optimized: using native MongoDB counts instead of fetching all documents)
+            total_users = await UserDB.count_users()
+            total_premium = await UserDB.count_premium_users()
+            total_banned = await UserDB.count_banned_users()
             
             # Queue stats (simplified)
             from MUSIC.core.mongo.queue_db import QueueDB
