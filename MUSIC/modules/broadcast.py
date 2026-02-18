@@ -2,7 +2,7 @@ import asyncio
 from pyrogram import filters
 from config import OWNER_ID
 from MUSIC import app
-from MUSIC.MUSIC.core.mongo.usersdb import get_users
+from MUSIC.core.mongo.usersdb import get_users
 
 
 

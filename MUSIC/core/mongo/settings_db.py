@@ -92,26 +92,19 @@ async def set_channel(user_id: int, chat_id: int):
     await update_settings(user_id, {"chat_id": chat_id})
 
 async def clean_words(user_id: int, new_clean_words: List[str]):
-    """Add clean words"""
-    data = await get_data(user_id)
-    if data and data.get("_id"):
-        existing_words = data.get("clean_words", [])
-        if existing_words is None:
-            existing_words = []
-        updated_words = list(set(existing_words + new_clean_words))
-        await update_settings(user_id, {"clean_words": updated_words})
-    else:
-        await update_settings(user_id, {"clean_words": new_clean_words})
+    """Add clean words (optimized with atomic $addToSet)"""
+    await settings_db.update_one(
+        {"_id": user_id},
+        {"$addToSet": {"clean_words": {"$each": new_clean_words}}},
+        upsert=True
+    )
 
 async def remove_clean_words(user_id: int, words_to_remove: List[str]):
-    """Remove specific clean words"""
-    data = await get_data(user_id)
-    if data and data.get("_id"):
-        existing_words = data.get("clean_words", [])
-        updated_words = [word for word in existing_words if word not in words_to_remove]
-        await update_settings(user_id, {"clean_words": updated_words})
-    else:
-        await update_settings(user_id, {"clean_words": []})
+    """Remove specific clean words (optimized with atomic $pull)"""
+    await settings_db.update_one(
+        {"_id": user_id},
+        {"$pull": {"clean_words": {"$in": words_to_remove}}}
+    )
 
 # ----------------------------------------------------------- #
 
