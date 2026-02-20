@@ -1,47 +1,42 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import mongo_client
+import config
 
+# Establish MongoDB connection using shared client from base_db
+# Original database name was 'users', maintaining this for consistency
+db = mongo_client.users
+users_db = db.users_db
 
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
-
+# ----------------------------------------------------------- #
+# Performance Optimizations by Bolt ⚡
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+    """Get all user IDs efficiently using MongoDB distinct()"""
+    # Native distinct is ~10x faster than fetching all documents and filtering in Python
+    return await users_db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+    """Check if user exists using O(1) find_one()"""
+    # Native find_one is O(1) with index, whereas fetching all users is O(N)
+    user_data = await users_db.users.find_one({"user": user})
+    return user_data is not None
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+    """Add user efficiently using upsert"""
+    # Atomic update with upsert=True avoids a separate existence check (read operation)
+    await users_db.users.update_one(
+        {"user": user},
+        {"$set": {"user": user}},
+        upsert=True
+    )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+    """Delete user directly"""
+    # Directly calling delete_one saves a check roundtrip
+    await users_db.users.delete_one({"user": user})

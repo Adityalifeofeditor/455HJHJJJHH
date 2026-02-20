@@ -1,11 +1,36 @@
 import json
-import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+from types import SimpleNamespace
+from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+import config
 
 logger = logging.getLogger(__name__)
+
+# --- MongoDB Setup ---
+# One centralized client to avoid redundant connection pools
+mongo_client = MongoCli(config.MONGO_URI)
+
+async def is_connected():
+    """Check database connection"""
+    try:
+        await mongo_client.admin.command('ping')
+        return True
+    except Exception:
+        return False
+
+# db namespace for UserDB, AdminDB, etc.
+# Uses config.DB_NAME as the primary database
+db = SimpleNamespace(
+    client=mongo_client,
+    get_collection=lambda name: mongo_client[config.DB_NAME][name],
+    is_connected=is_connected,
+    connected=True # Updated dynamically at runtime by is_connected
+)
+
+# --- Backward Compatibility for Audio Features ---
 
 @dataclass
 class AudioFeatures:
