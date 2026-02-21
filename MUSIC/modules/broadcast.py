@@ -1,8 +1,10 @@
 import asyncio
+import traceback
 from pyrogram import filters
+from pyrogram.errors import FloodWait, InputUserDeactivated, UserIsBlocked, PeerIdInvalid
 from config import OWNER_ID
 from MUSIC import app
-from MUSIC.MUSIC.core.mongo.usersdb import get_users
+from MUSIC.core.mongo.usersdb import get_users
 
 
 
@@ -12,8 +14,8 @@ async def send_msg(user_id, message):
     try:
         await message.copy(chat_id=user_id)
     except FloodWait as e:
-        await asyncio.sleep(e.x)
-        return send_msg(user_id, message)
+        await asyncio.sleep(e.value if hasattr(e, "value") else e.x)
+        return await send_msg(user_id, message)
     except InputUserDeactivated:
         return 400, f"{user_id} : deactivated\n"
     except UserIsBlocked:
