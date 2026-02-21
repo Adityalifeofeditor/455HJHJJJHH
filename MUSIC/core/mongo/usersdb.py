@@ -1,47 +1,34 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db as base_db
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
+# Reuse the central connection pool for legacy user database
+# Path: mongo.users.users_db.users
+db = base_db.client.users.users_db
 
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+    """Get list of all user IDs - Optimized with distinct()"""
+    return await db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+    """Check if user exists - Optimized with find_one() [O(1)]"""
+    return bool(await db.users.find_one({"user": user}))
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+    """Add new user - Optimized with upsert to avoid redundant check"""
+    await db.users.update_one(
+        {"user": user},
+        {"$set": {"user": user}},
+        upsert=True
+    )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
+    """Delete user - Optimized by removing existence check"""
     await db.users.delete_one({"user": user})
-
-
-
-
