@@ -10,38 +10,32 @@ db = db.users_db
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Get all user IDs using optimized distinct operation"""
+  # Performance: distinct() is significantly faster than manually building a list from a cursor
+  return await db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
+  """Check if user exists using O(1) find_one operation"""
+  # Performance: find_one() avoids fetching the entire user list into memory
+  if not isinstance(user, int) or user <= 0:
     return False
+  return await db.users.find_one({"user": user}) is not None
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Add user using upsert to prevent duplicates and race conditions"""
+  # Performance: Atomic update avoids pre-fetch check
+  await db.users.update_one(
+    {"user": user},
+    {"$set": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Delete user from database"""
+  await db.users.delete_one({"user": user})
