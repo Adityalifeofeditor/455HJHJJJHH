@@ -10,38 +10,24 @@ db = db.users_db
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  # Optimization: Use distinct() instead of fetching all documents
+  return await db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  # Optimization: Use find_one() for O(1) existence check instead of O(N) list check
+  res = await db.users.find_one({"user": user})
+  return res is not None
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  # Optimization: Use update_one with upsert=True to avoid redundant get_users() call
+  await db.users.update_one({"user": user}, {"$set": {"user": user}}, upsert=True)
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  # Optimization: Direct delete_one instead of fetching all users first
+  await db.users.delete_one({"user": user})
