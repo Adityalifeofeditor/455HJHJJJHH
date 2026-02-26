@@ -2,7 +2,7 @@ import asyncio
 from pyrogram import filters
 from config import OWNER_ID
 from MUSIC import app
-from MUSIC.MUSIC.core.mongo.usersdb import get_users
+from MUSIC.core.mongo.usersdb import get_users
 
 
 
@@ -32,7 +32,7 @@ async def broadcast(_, message):
         await message.reply_text("ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴛᴏ ʙʀᴏᴀᴅᴄᴀsᴛ ɪᴛ.")
         return    
     exmsg = await message.reply_text("sᴛᴀʀᴛᴇᴅ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ!")
-    all_users = (await get_users()) or {}
+    all_users = (await get_users()) or []
     done_users = 0
     failed_users = 0
     

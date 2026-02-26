@@ -288,7 +288,7 @@ class AdminHandler:
         await message.edit_text(text, reply_markup=keyboard)
     
     async def broadcast_message(self, message: Message):
-        """Send broadcast message to all users"""
+        """Send broadcast message to all users - Optimized with get_user_ids() ⚡"""
         await message.reply(
             "📢 **Broadcast Message**\n\n"
             "Please send the message you want to broadcast:\n\n"
@@ -306,21 +306,21 @@ class AdminHandler:
             
             broadcast_text = response.text
             
-            # Get all users
-            users = await UserDB.get_all_users()
+            # Get only user IDs - Much more efficient than fetching full documents
+            user_ids = await UserDB.get_user_ids()
+            total_users = len(user_ids)
             
             # Send to each user
             success = 0
             failed = 0
             
             progress_msg = await message.reply(
-                f"📤 Sending broadcast to {len(users)} users...\n"
+                f"📤 Sending broadcast to {total_users} users...\n"
                 f"✅ Successful: {success}\n"
                 f"❌ Failed: {failed}"
             )
             
-            for user in users:
-                user_id = user.get("user_id")
+            for user_id in user_ids:
                 try:
                     await self.app.send_message(user_id, broadcast_text)
                     success += 1
@@ -331,7 +331,7 @@ class AdminHandler:
                 if (success + failed) % 10 == 0:
                     try:
                         await progress_msg.edit_text(
-                            f"📤 Sending broadcast to {len(users)} users...\n"
+                            f"📤 Sending broadcast to {total_users} users...\n"
                             f"✅ Successful: {success}\n"
                             f"❌ Failed: {failed}"
                         )
@@ -343,7 +343,7 @@ class AdminHandler:
                 f"📊 **Results:**\n"
                 f"• ✅ Successful: {success} users\n"
                 f"• ❌ Failed: {failed} users\n"
-                f"• 📨 Total: {len(users)} users\n\n"
+                f"• 📨 Total: {total_users} users\n\n"
                 f"📝 **Message:**\n{broadcast_text[:200]}..."
             )
             
@@ -482,7 +482,7 @@ class AdminHandler:
         os.execv(sys.executable, [sys.executable] + sys.argv)
     
     async def get_system_stats(self) -> Dict:
-        """Get comprehensive system statistics"""
+        """Get comprehensive system statistics - Optimized user counting ⚡"""
         try:
             # CPU usage
             cpu_percent = psutil.cpu_percent(interval=0.5)
@@ -505,11 +505,10 @@ class AdminHandler:
             from MUSIC.core.mongo import db
             uptime = time.time() - db.start_time if hasattr(db, 'start_time') else 0
             
-            # User stats
-            users = await UserDB.get_all_users()
-            total_users = len(users)
-            total_premium = len([u for u in users if u.get("is_premium")])
-            total_banned = len([u for u in users if u.get("is_banned")])
+            # User stats - Now using optimized native MongoDB counts
+            total_users = await UserDB.count_users()
+            total_premium = await UserDB.count_premium_users()
+            total_banned = await UserDB.count_banned_users()
             
             # Queue stats (simplified)
             from MUSIC.core.mongo.queue_db import QueueDB
