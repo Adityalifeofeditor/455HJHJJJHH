@@ -3,7 +3,7 @@ from datetime import datetime
 import config
 from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
 
-mongo = MongoCli(config.MONGO_DB)
+mongo = MongoCli(config.MONGO_URI)
 db = mongo.settings
 settings_db = db.settings_db
 
