@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
@@ -66,6 +67,18 @@ class UserDB:
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users() -> int:
+        """
+        Optimized: Uses MongoDB's count_documents() for fast counting.
+        Performance: Avoids loading all user documents into memory.
+        """
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
