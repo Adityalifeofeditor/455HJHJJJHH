@@ -4,8 +4,48 @@ import asyncio
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized MongoDB connection handler"""
+    def __init__(self):
+        self._client = None
+        self._db = None
+
+    async def connect(self):
+        """Initialize connection if not already connected"""
+        if self._client is None:
+            try:
+                self._client = motor.motor_asyncio.AsyncIOMotorClient(
+                    config.MONGO_URI,
+                    maxPoolSize=100
+                )
+                self._db = self._client[config.DB_NAME]
+                logger.info("Successfully connected to MongoDB")
+            except Exception as e:
+                logger.error(f"Failed to connect to MongoDB: {e}")
+                raise
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        if self._client is None:
+            try:
+                await self.connect()
+            except:
+                return False
+        return True
+
+    def get_collection(self, name: str, db_name: str = None):
+        """Get a collection by name, optionally from a different database"""
+        if db_name:
+            return self._client[db_name][name]
+        return self._db[name]
+
+# Global database instance
+db = Database()
 
 @dataclass
 class AudioFeatures:

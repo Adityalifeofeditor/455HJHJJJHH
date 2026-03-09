@@ -1,0 +1,3 @@
+## 2025-05-15 - [O(N) User Counting Performance Bottleneck]
+**Learning:** Found a critical performance anti-pattern where the bot fetched all user documents from MongoDB (`to_list(length=None)`) just to calculate the count using Python's `len()`. This causes linear growth in memory and network overhead as the user base expands.
+**Action:** Implemented centralized connection pooling in `base_db.py` and added optimized `count_users()` (using `count_documents({})`) and `get_user_ids()` (using `distinct("user_id")`) methods to `UserDB`. Updated the `/stats` command to use these native MongoDB operations, reducing O(N) memory/network complexity to O(1) server-side operations.
