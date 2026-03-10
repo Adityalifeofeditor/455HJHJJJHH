@@ -1,10 +1,43 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
     """User database operations"""
     
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users using native MongoDB count_documents"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Count premium users"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Count banned users"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
+
+    @staticmethod
+    async def get_user_ids() -> List[int]:
+        """Fetch only user IDs efficiently"""
+        if not await db.is_connected():
+            return []
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
+
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
         """Get user by ID"""
