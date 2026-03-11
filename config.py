@@ -41,6 +41,23 @@ EXTRACT_FEATURES = {
 LOG_LEVEL = "INFO"
 LOG_FORMAT = '{"time":"%(asctime)s","level":"%(levelname)s","module":"%(name)s","message":"%(message)s"}'
 
+# Centralized Configuration Class for compatibility
+class Config:
+    API_ID = API_ID
+    API_HASH = API_HASH
+    BOT_TOKEN = BOT_TOKEN
+    OWNER_ID = OWNER_ID
+    BOT_OWNER_ID = BOT_OWNER_ID
+    ADMIN_IDS = ADMIN_IDS
+    MONGO_URI = MONGO_URI
+    DB_NAME = DB_NAME
+    DOWNLOAD_DIR = DOWNLOAD_DIR
+    TEMP_DIR = TEMP_DIR
+    LOG_DIR = LOG_DIR
+
+# Alias for legacy database modules
+MONGO_DB = MONGO_URI
+
 # Create directories
 for directory in [DOWNLOAD_DIR, TEMP_DIR, LOG_DIR]:
     os.makedirs(directory, exist_ok=True)
