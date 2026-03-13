@@ -10,10 +10,8 @@ db = db.users_db
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  # Optimized: Use distinct for much faster retrieval of user IDs
+  return await db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
