@@ -1,13 +1,12 @@
 from typing import Dict, Optional, List, Any
 from datetime import datetime
 import config
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-mongo = MongoCli(config.MONGO_DB)
-db = mongo.settings
-settings_db = db.settings_db
-
-# ----------------------------------------------------------- #
+# ------------------------------------------------------------------------- #
+# PERFORMANCE OPTIMIZATION: Uses centralized database connection pooling
+# and native MongoDB operations to reduce latency and memory overhead.
+# ------------------------------------------------------------------------- #
 
 def get_default_settings(user_id: int) -> Dict:
     """Get default settings"""
@@ -39,7 +38,8 @@ def get_default_settings(user_id: int) -> Dict:
     }
 
 async def get_data(user_id: int) -> Dict:
-    """Get user data"""
+    """Get user data in O(1) using targeted find_one"""
+    settings_db = db.get_collection("settings_db", db_name="settings")
     data = await settings_db.find_one({"_id": user_id})
     
     if not data:
@@ -56,7 +56,8 @@ async def get_data(user_id: int) -> Dict:
     return data
 
 async def update_settings(user_id: int, updates: Dict):
-    """Update user settings"""
+    """Update user settings using atomic update_one"""
+    settings_db = db.get_collection("settings_db", db_name="settings")
     updates["updated_at"] = datetime.now()
     updates["_id"] = user_id
     
