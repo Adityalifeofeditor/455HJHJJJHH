@@ -1,0 +1,3 @@
+## 2025-05-15 - [Native MongoDB Operations vs In-Memory Processing]
+**Learning:** Fetching full collections into Python lists using `to_list(length=None)` just to perform counts or extract single fields (like `user_id`) is a significant memory and CPU bottleneck as the database grows. Native MongoDB operations like `count_documents` and `distinct` are significantly faster and more memory-efficient because they perform the computation at the database layer.
+**Action:** Always prefer `count_documents` for statistics and `distinct` for fetching unique identifiers over fetching full documents and processing them in-memory with Python.
