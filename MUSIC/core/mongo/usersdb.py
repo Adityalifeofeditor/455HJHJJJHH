@@ -1,47 +1,42 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
-
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+from .base_db import db
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+    """Get list of all user IDs using distinct (Optimized)"""
+    if not await db.is_connected():
+        return []
+    collection = db.get_collection("users_db", "users")
+    return await collection.distinct("user")
 
 # ----------------------------------------------------------- #
 
-async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+async def get_user(user_id):
+    """Check if user exists using find_one (Optimized)"""
+    if not await db.is_connected():
+        return False
+    collection = db.get_collection("users_db", "users")
+    user = await collection.find_one({"user": user_id})
+    return user is not None
     
 # ----------------------------------------------------------- #
 
-async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+async def add_user(user_id):
+    """Add user using update_one with upsert (Optimized)"""
+    if not await db.is_connected():
+        return
+    collection = db.get_collection("users_db", "users")
+    await collection.update_one(
+        {"user": user_id},
+        {"$set": {"user": user_id}},
+        upsert=True
+    )
 
 # ----------------------------------------------------------- #
 
-async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+async def del_user(user_id):
+    """Delete user using delete_one (Optimized)"""
+    if not await db.is_connected():
+        return
+    collection = db.get_collection("users_db", "users")
+    await collection.delete_one({"user": user_id})

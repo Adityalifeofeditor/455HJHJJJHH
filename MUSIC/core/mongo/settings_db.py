@@ -1,11 +1,7 @@
 from typing import Dict, Optional, List, Any
 from datetime import datetime
 import config
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
-
-mongo = MongoCli(config.MONGO_DB)
-db = mongo.settings
-settings_db = db.settings_db
+from .base_db import db
 
 # ----------------------------------------------------------- #
 
@@ -39,12 +35,16 @@ def get_default_settings(user_id: int) -> Dict:
     }
 
 async def get_data(user_id: int) -> Dict:
-    """Get user data"""
-    data = await settings_db.find_one({"_id": user_id})
+    """Get user data using optimized connection pool"""
+    if not await db.is_connected():
+        return get_default_settings(user_id)
+
+    collection = db.get_collection("settings_db", "settings")
+    data = await collection.find_one({"_id": user_id})
     
     if not data:
         default_settings = get_default_settings(user_id)
-        await settings_db.insert_one(default_settings)
+        await collection.insert_one(default_settings)
         return default_settings
     
     # Ensure all default fields exist in the returned data
@@ -57,10 +57,14 @@ async def get_data(user_id: int) -> Dict:
 
 async def update_settings(user_id: int, updates: Dict):
     """Update user settings"""
+    if not await db.is_connected():
+        return
+
     updates["updated_at"] = datetime.now()
     updates["_id"] = user_id
     
-    await settings_db.update_one(
+    collection = db.get_collection("settings_db", "settings")
+    await collection.update_one(
         {"_id": user_id},
         {"$set": updates},
         upsert=True
@@ -92,32 +96,34 @@ async def set_channel(user_id: int, chat_id: int):
     await update_settings(user_id, {"chat_id": chat_id})
 
 async def clean_words(user_id: int, new_clean_words: List[str]):
-    """Add clean words"""
-    data = await get_data(user_id)
-    if data and data.get("_id"):
-        existing_words = data.get("clean_words", [])
-        if existing_words is None:
-            existing_words = []
-        updated_words = list(set(existing_words + new_clean_words))
-        await update_settings(user_id, {"clean_words": updated_words})
-    else:
-        await update_settings(user_id, {"clean_words": new_clean_words})
+    """Add clean words (Optimized with native push)"""
+    if not await db.is_connected():
+        return
+
+    collection = db.get_collection("settings_db", "settings")
+    await collection.update_one(
+        {"_id": user_id},
+        {"$addToSet": {"clean_words": {"$each": new_clean_words}}, "$set": {"updated_at": datetime.now()}},
+        upsert=True
+    )
 
 async def remove_clean_words(user_id: int, words_to_remove: List[str]):
-    """Remove specific clean words"""
-    data = await get_data(user_id)
-    if data and data.get("_id"):
-        existing_words = data.get("clean_words", [])
-        updated_words = [word for word in existing_words if word not in words_to_remove]
-        await update_settings(user_id, {"clean_words": updated_words})
-    else:
-        await update_settings(user_id, {"clean_words": []})
+    """Remove specific clean words (Optimized with native pull)"""
+    if not await db.is_connected():
+        return
+
+    collection = db.get_collection("settings_db", "settings")
+    await collection.update_one(
+        {"_id": user_id},
+        {"$pull": {"clean_words": {"$in": words_to_remove}}, "$set": {"updated_at": datetime.now()}},
+        upsert=False
+    )
 
 # ----------------------------------------------------------- #
 
 async def all_words_remove(user_id: int):
     """Remove all clean words"""
-    await update_settings(user_id, {"clean_words": None})
+    await update_settings(user_id, {"clean_words": []})
 
 async def remove_thumbnail(user_id: int):
     """Remove thumbnail"""
