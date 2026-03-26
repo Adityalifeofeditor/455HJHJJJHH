@@ -68,6 +68,15 @@ class UserDB:
         return await collection.find({}).to_list(length=None)
     
     @staticmethod
+    async def count_users() -> int:
+        """Count total users in database"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
         """Get user statistics"""
         user = await UserDB.get_user(user_id)
