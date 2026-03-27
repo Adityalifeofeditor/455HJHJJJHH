@@ -98,8 +98,8 @@ async def stats_command(client: Client, message: Message):
         net_io = psutil.net_io_counters()
         
         # User stats
-        users = await UserDB.get_all_users()
-        total_users = len(users)
+        # Optimized: Use native count_documents instead of fetching full list to memory
+        total_users = await UserDB.count_users()
         
         # Get queue stats
         total_queued = 0  # This would need to be implemented
