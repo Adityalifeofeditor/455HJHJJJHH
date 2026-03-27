@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
@@ -8,18 +9,14 @@ class UserDB:
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
         """Get user by ID"""
-        if not await db.is_connected():
-            return None
-        
+        # Removed redundant is_connected check to avoid ping before every query
         collection = db.get_collection("users")
         return await collection.find_one({"user_id": user_id})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
         """Create new user"""
-        if not await db.is_connected():
-            return {}
-        
+        # Optimized: Removed redundant connection check
         user_data = {
             "user_id": user_id,
             "username": username,
@@ -43,9 +40,7 @@ class UserDB:
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
         """Update user statistics"""
-        if not await db.is_connected():
-            return
-        
+        # Optimized: Removed redundant connection check
         collection = db.get_collection("users")
         await collection.update_one(
             {"user_id": user_id},
@@ -61,12 +56,31 @@ class UserDB:
     @staticmethod
     async def get_all_users() -> List[Dict]:
         """Get all users"""
-        if not await db.is_connected():
-            return []
-        
+        # Optimized: Removed redundant connection check
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
     
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users in database"""
+        # Optimized: Removed redundant connection check
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Count premium users"""
+        # Optimized: Removed redundant connection check
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Count banned users"""
+        # Optimized: Removed redundant connection check
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
+
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
         """Get user statistics"""

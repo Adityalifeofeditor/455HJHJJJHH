@@ -1,0 +1,3 @@
+## 2025-03-27 - [MongoDB Connection Overhead and Collection Mapping]
+**Learning:** Adding `is_connected()` (which performs a `ping`) before every database operation introduces a performance bottleneck by adding an unnecessary network round-trip. Additionally, legacy `motor` attribute chaining like `mongo.users.users_db.users` can be tricky: it resolves to database `users` and collection `users`, NOT database `users_db`.
+**Action:** Remove diagnostic `ping` checks from standard query paths to ensure maximum throughput. Carefully analyze and verify legacy collection mappings before refactoring to avoid data access regressions.
