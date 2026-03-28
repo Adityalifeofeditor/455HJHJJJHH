@@ -1,0 +1,3 @@
+## 2025-03-28 - [Optimizing MongoDB Performance]
+**Learning:** Inefficient O(N) in-memory checks (fetching entire collections into Python lists) are a major performance bottleneck. Replacing them with native MongoDB operations like `find_one`, `distinct`, and `update_one` with `upsert=True` significantly reduces data transfer and improves execution speed to O(1) for many operations.
+**Action:** Always prefer native MongoDB operators over fetching full documents into memory for simple checks or updates. Deriving counts or checking existence should be done on the database side whenever possible.
