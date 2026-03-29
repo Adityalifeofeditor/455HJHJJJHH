@@ -1,8 +1,10 @@
 import asyncio
+import traceback
 from pyrogram import filters
+from pyrogram.errors import FloodWait, InputUserDeactivated, UserIsBlocked, PeerIdInvalid
 from config import OWNER_ID
 from MUSIC import app
-from MUSIC.MUSIC.core.mongo.usersdb import get_users
+from MUSIC.core.mongo.usersdb import get_users
 
 
 
@@ -10,10 +12,10 @@ from MUSIC.MUSIC.core.mongo.usersdb import get_users
 
 async def send_msg(user_id, message):
     try:
-        await message.copy(chat_id=user_id)
+        return await message.copy(chat_id=user_id)
     except FloodWait as e:
         await asyncio.sleep(e.x)
-        return send_msg(user_id, message)
+        return await send_msg(user_id, message)
     except InputUserDeactivated:
         return 400, f"{user_id} : deactivated\n"
     except UserIsBlocked:
@@ -32,7 +34,7 @@ async def broadcast(_, message):
         await message.reply_text("ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴛᴏ ʙʀᴏᴀᴅᴄᴀsᴛ ɪᴛ.")
         return    
     exmsg = await message.reply_text("sᴛᴀʀᴛᴇᴅ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ!")
-    all_users = (await get_users()) or {}
+    all_users = (await get_users()) or []
     done_users = 0
     failed_users = 0
     
@@ -42,8 +44,8 @@ async def broadcast(_, message):
             done_users += 1
             await asyncio.sleep(0.1)
         except Exception:
-            pass
             failed_users += 1
+
     if failed_users == 0:
         await exmsg.edit_text(
             f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**",
@@ -60,18 +62,21 @@ async def broadcast(_, message):
 async def announced(_, message):
     if message.reply_to_message:
       to_send=message.reply_to_message.id
-    if not message.reply_to_message:
+    else:
       return await message.reply_text("Reply To Some Post To Broadcast")
+
+    exmsg = await message.reply_text("sᴛᴀʀᴛᴇᴅ ᴀɴɴᴏᴜɴᴄɪɴɢ!")
     users = await get_users() or []
-    print(users)
-    failed_user = 0
+    done_users = 0
+    failed_users = 0
   
     for user in users:
       try:
         await _.forward_messages(chat_id=int(user), from_chat_id=message.chat.id, message_ids=to_send)
+        done_users += 1
         await asyncio.sleep(1)
       except Exception as e:
-        failed_user += 1
+        failed_users += 1
           
     if failed_users == 0:
         await exmsg.edit_text(
@@ -81,6 +86,3 @@ async def announced(_, message):
         await exmsg.edit_text(
             f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**\n\n**ɴᴏᴛᴇ:-** `ᴅᴜᴇ ᴛᴏ sᴏᴍᴇ ɪssᴜᴇ ᴄᴀɴ'ᴛ ᴀʙʟᴇ ᴛᴏ ʙʀᴏᴀᴅᴄᴀsᴛ` `{failed_users}` **ᴜsᴇʀs**",
         )
-
-
-
