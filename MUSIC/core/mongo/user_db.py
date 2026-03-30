@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -84,3 +85,35 @@ class UserDB:
             "joined_at": user.get("joined_at"),
             "last_active": user.get("last_active")
         }
+
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users using native MongoDB operation"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Count premium users using native MongoDB operation"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Count banned users using native MongoDB operation"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
+
+    @staticmethod
+    async def get_user_ids() -> List[int]:
+        """Get all user IDs using native MongoDB distinct operation"""
+        if not await db.is_connected():
+            return []
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
