@@ -1,47 +1,42 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+# Use shared connection pool and target 'users' database / 'users' collection
+collection = db.get_collection("users", db_name="users")
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Optimized O(log N) retrieval of user IDs using distinct"""
+  if not await db.is_connected():
+    return []
+  # Filter for numeric IDs > 0 as per legacy logic
+  return await collection.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
+  """Optimized O(1) existence check using find_one"""
+  if not await db.is_connected():
     return False
+  user_doc = await collection.find_one({"user": user})
+  return bool(user_doc)
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
+  """Atomic O(1) upsert to avoid redundant in-memory checks"""
+  if not await db.is_connected():
     return
-  else:
-    await db.users.insert_one({"user": user})
+  await collection.update_one(
+    {"user": user},
+    {"$set": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
+  """Atomic O(1) removal"""
+  if not await db.is_connected():
     return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  await collection.delete_one({"user": user})
