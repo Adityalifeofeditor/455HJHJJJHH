@@ -1,11 +1,46 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+from config import MONGO_URI, DB_NAME
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized database handler with connection pooling"""
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(
+            MONGO_URI,
+            maxPoolSize=100,
+            minPoolSize=10
+        )
+        self.db = self._client[DB_NAME]
+        # Initialize start_time to prevent AttributeError in stats commands
+        # Use time.time() for simplicity as loop is not yet running
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            # Only use ping for infrequent diagnostics
+            await self._client.admin.command('ping')
+            return True
+        except Exception as e:
+            logger.error(f"Database connection check failed: {e}")
+            return False
+
+    def get_collection(self, name: str, db_name: str = None):
+        """Get collection by name, optionally from a different database"""
+        target_db = self._client[db_name] if db_name else self.db
+        return target_db[name]
+
+# Initialize global database instance
+# We keep this at module level for compatibility with legacy modules
+db = Database()
 
 @dataclass
 class AudioFeatures:
