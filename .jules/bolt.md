@@ -1,0 +1,3 @@
+## 2025-05-15 - Initialization Race Condition in Database Modules
+**Learning:** In a codebase where `MUSIC/__init__.py` starts a global event loop on import, database modules that attempt to fetch collection handles at the module level (e.g., `db = shared_db.get_collection(...)`) will fail if the database client hasn't been initialized yet. This results in `NoneType` errors when those modules are later used.
+**Action:** Use lazy initialization or dynamic collection getters inside functions (e.g., `def get_col(): return shared_db.get_collection(...)`) to ensure the database client is ready before access.

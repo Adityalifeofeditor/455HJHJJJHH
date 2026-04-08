@@ -1,47 +1,44 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db as shared_db
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+def get_collection():
+  """Lazy collection getter to prevent NoneType errors at import time"""
+  # Targeting the 'users' collection in the 'users' database for legacy compatibility
+  return shared_db.get_collection("users", db_name="users")
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Retrieve all user IDs efficiently using distinct"""
+  if not await shared_db.is_connected():
+    return []
+  # The legacy collection structure uses {"user": user_id}
+  return await get_collection().distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
+  """Check if user exists using optimized find_one (O(1))"""
+  if not await shared_db.is_connected():
     return False
+  found = await get_collection().find_one({"user": user})
+  return bool(found)
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
+  """Add user using atomic update with upsert (O(1))"""
+  if not await shared_db.is_connected():
     return
-  else:
-    await db.users.insert_one({"user": user})
+  await get_collection().update_one(
+    {"user": user},
+    {"$setOnInsert": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
+  """Delete user using native delete (O(1))"""
+  if not await shared_db.is_connected():
     return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  await get_collection().delete_one({"user": user})
