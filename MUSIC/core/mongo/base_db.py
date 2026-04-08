@@ -1,12 +1,16 @@
+import time
+import asyncio
+import logging
 import json
 import subprocess
-import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
-import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
 
+# --- Compatibility Classes (Maintained from legacy base_db.py) ---
 @dataclass
 class AudioFeatures:
     """Audio feature extraction result"""
@@ -141,7 +145,7 @@ class AudioFeatureExtractor:
                 summary.append(f"• {key.title()}: `{value}`")
         
         return "\n".join(summary)
-    
+
     @staticmethod
     def get_compression_recommendation(features: AudioFeatures) -> Dict[str, Any]:
         """Recommend compression settings based on audio features"""
@@ -189,3 +193,78 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+# --- Core Database Handler ---
+
+class Database:
+    """Centralized MongoDB handler with connection pooling and health cache"""
+    def __init__(self):
+        self._client: Optional[AsyncIOMotorClient] = None
+        self._db = None
+        self.start_time = time.time()
+        self._last_ping = 0
+        self._connected = False
+
+    async def connect(self):
+        if self._client is None:
+            # Initialize client with connection pooling
+            # Use MONGO_URI from config
+            uri = getattr(config, 'MONGO_URI', None)
+            db_name = getattr(config, 'DB_NAME', 'audio_bot')
+
+            if not uri:
+                # Fallback to MONGO_DB if MONGO_URI is missing
+                uri = getattr(config, 'MONGO_DB', None)
+
+            if not uri:
+                logger.error("No MongoDB URI found in config!")
+                return
+
+            self._client = AsyncIOMotorClient(
+                uri,
+                maxPoolSize=100,
+                minPoolSize=10,
+                serverSelectionTimeoutMS=5000
+            )
+            self._db = self._client[db_name]
+            logger.info(f"MongoDB connection pool initialized (DB: {db_name}).")
+
+    async def is_connected(self) -> bool:
+        """Check connection health with 30s cache"""
+        now = time.time()
+        if now - self._last_ping < 30 and self._client:
+            return self._connected
+
+        try:
+            await self.connect()
+            if self._client:
+                # Minimal ping
+                await self._client.admin.command('ping')
+                self._connected = True
+                self._last_ping = now
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self._connected = False
+        return self._connected
+
+    @property
+    def connected(self) -> bool:
+        """Immediate status check (non-blocking)"""
+        return self._connected
+
+    def get_collection(self, name: str, db_name: Optional[str] = None):
+        """Get collection from specific database or default"""
+        if db_name and self._client:
+            return self._client[db_name][name]
+        if self._db is not None:
+            return self._db[name]
+
+        # If client exists but _db is None (should not happen if connect() was called)
+        if self._client:
+            default_db_name = getattr(config, 'DB_NAME', 'audio_bot')
+            return self._client[default_db_name][name]
+
+        return None
+
+# Global database instance
+db = Database()
