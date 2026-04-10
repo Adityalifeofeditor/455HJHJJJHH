@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -60,13 +61,45 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
+        """Get all users - INEFFCIENT for large sets, use specialized methods when possible"""
         if not await db.is_connected():
             return []
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
     
+    @staticmethod
+    async def count_users() -> int:
+        """Get total user count using native MongoDB operation"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Get total premium user count using native MongoDB operation"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Get total banned user count using native MongoDB operation"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
+
+    @staticmethod
+    async def get_user_ids() -> List[int]:
+        """Get all user IDs efficiently using distinct"""
+        if not await db.is_connected():
+            return []
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
+
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
         """Get user statistics"""
