@@ -4,44 +4,33 @@ from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
 
 mongo = MongoCli(MONGO_DB)
 db = mongo.users
-db = db.users_db
+users_col = db.users_db.users
 
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Get all valid user IDs using distinct for efficiency"""
+  return await users_col.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  """Check if user exists using efficient find_one ($O(1)$)"""
+  return bool(await users_col.find_one({"user": user}))
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Add user atomically using update_one with upsert ($O(1)$)"""
+  await users_col.update_one(
+    {"user": user},
+    {"$setOnInsert": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Delete user directly using delete_one ($O(1)$)"""
+  await users_col.delete_one({"user": user})

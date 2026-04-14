@@ -1,11 +1,51 @@
 import json
 import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized database connection handler"""
+
+    def __init__(self):
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self._last_check = 0
+        self._is_connected = False
+        self.start_time = time.time()
+        self.connected = True # Assume connected initially
+
+    def get_collection(self, name: str, db_name: str = None):
+        """Get collection from database"""
+        if db_name:
+            return self._client[db_name][name]
+        return self.db[name]
+
+    async def is_connected(self) -> bool:
+        """Check database connection with 30s cache"""
+        now = time.time()
+        if now - self._last_check < 30:
+            return self._is_connected
+
+        try:
+            await self._client.admin.command('ping')
+            self._is_connected = True
+            self.connected = True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self._is_connected = False
+            self.connected = False
+
+        self._last_check = now
+        return self._is_connected
+
+db = Database()
 
 @dataclass
 class AudioFeatures:
