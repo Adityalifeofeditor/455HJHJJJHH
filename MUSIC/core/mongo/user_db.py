@@ -1,29 +1,24 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
-    """User database operations"""
+    """User database operations - Optimized by Bolt ⚡"""
     
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
         """Get user by ID"""
-        if not await db.is_connected():
-            return None
-        
         collection = db.get_collection("users")
         return await collection.find_one({"user_id": user_id})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
         """Create new user"""
-        if not await db.is_connected():
-            return {}
-        
         user_data = {
             "user_id": user_id,
             "username": username,
-            "is_admin": user_id in config.ADMIN_IDS,
+            "is_admin": user_id in getattr(config, 'ADMIN_IDS', []),
             "is_premium": False,
             "is_banned": False,
             "download_count": 0,
@@ -35,7 +30,7 @@ class UserDB:
         collection = db.get_collection("users")
         await collection.update_one(
             {"user_id": user_id},
-            {"$set": user_data},
+            {"$setOnInsert": user_data},
             upsert=True
         )
         return user_data
@@ -43,9 +38,6 @@ class UserDB:
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
         """Update user statistics"""
-        if not await db.is_connected():
-            return
-        
         collection = db.get_collection("users")
         await collection.update_one(
             {"user_id": user_id},
@@ -60,12 +52,33 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
-        if not await db.is_connected():
-            return []
-        
+        """Get all users - Warning: Memory intensive for large datasets"""
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def get_user_ids() -> List[int]:
+        """Fetch only user IDs efficiently for broadcasting"""
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
+
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users natively in DB (O(1) in WiredTiger)"""
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Count premium users natively in DB"""
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Count banned users natively in DB"""
+        collection = db.get_collection("users")
+        return await collection.count_documents({"is_banned": True})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:

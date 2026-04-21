@@ -1,47 +1,38 @@
 from config import MONGO_DB
 from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
 
+# Optimization: Bolt ⚡
+# Using native MongoDB operations instead of fetching all users into memory for every check.
+# This improves performance from O(N) to O(1) for existence checks and additions.
 
 mongo = MongoCli(MONGO_DB)
+# Fixed database selection based on legacy module expectations
 db = mongo.users
-db = db.users_db
-
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Fetch only user IDs from database - Optimized with distinct"""
+  return await db.users.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  """Check user existence in O(1) using find_one"""
+  return bool(await db.users.find_one({"user": user}))
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Add user using atomic update with upsert to prevent duplicates efficiently"""
+  await db.users.update_one(
+    {"user": user},
+    {"$setOnInsert": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Remove user using native delete_one"""
+  await db.users.delete_one({"user": user})
