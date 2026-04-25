@@ -1,47 +1,29 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
-
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+from .base_db import db
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Bolt Optimization: Use distinct instead of full collection iteration"""
+  users_col = db.get_collection("users")
+  return await users_col.distinct("user", {"user": {"$gt": 0}})
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  """Bolt Optimization: Use find_one for O(1) check"""
+  users_col = db.get_collection("users")
+  return bool(await users_col.find_one({"user": user}))
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Bolt Optimization: Use atomic update_one with upsert"""
+  users_col = db.get_collection("users")
+  await users_col.update_one({"user": user}, {"$set": {"user": user}}, upsert=True)
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Bolt Optimization: Direct delete_one"""
+  users_col = db.get_collection("users")
+  await users_col.delete_one({"user": user})
