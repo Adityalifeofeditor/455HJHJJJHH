@@ -4,6 +4,9 @@ import asyncio
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import time
+from config import Config
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +192,41 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(Config.MONGO_URI)
+        self.db = self._client[Config.DB_NAME]
+        self.users = self.db.users
+        self.admins = self.db.admins
+        self.queue = self.db.queue
+        self.settings = self.db.settings
+        self.start_time = time.time()
+        # Add alias for compatibility with usersdb.py
+        self.users_db = self.db
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Check if database is connected (Synchronous property for legacy code)"""
+        # Note: This is a best-effort check as it doesn't ping.
+        # Most legacy code expects this attribute.
+        return self._client is not None
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, key: str, unique: bool = False):
+        """Create an index on a collection"""
+        collection = self.get_collection(collection_name)
+        await collection.create_index(key, unique=unique)
+
+db = Database()
