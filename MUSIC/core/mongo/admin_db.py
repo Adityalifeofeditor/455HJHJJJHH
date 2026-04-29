@@ -9,9 +9,6 @@ class AdminDB:
     @staticmethod
     async def get_admin_settings() -> Dict:
         """Get admin settings"""
-        if not await db.is_connected():
-            return {"free_mode": True}
-        
         collection = db.get_collection("admin")
         settings = {}
         
@@ -27,9 +24,6 @@ class AdminDB:
     @staticmethod
     async def update_admin_setting(key: str, value) -> bool:
         """Update admin setting"""
-        if not await db.is_connected():
-            return False
-        
         collection = db.get_collection("admin")
         await collection.update_one(
             {"key": key},
@@ -41,9 +35,6 @@ class AdminDB:
     @staticmethod
     async def get_premium_users() -> List[Dict]:
         """Get all premium users"""
-        if not await db.is_connected():
-            return []
-        
         users_col = db.get_collection("users")
         cursor = users_col.find({"is_premium": True})
         return await cursor.to_list(length=None)
@@ -51,9 +42,6 @@ class AdminDB:
     @staticmethod
     async def get_banned_users() -> List[Dict]:
         """Get all banned users"""
-        if not await db.is_connected():
-            return []
-        
         users_col = db.get_collection("users")
         cursor = users_col.find({"is_banned": True})
         return await cursor.to_list(length=None)

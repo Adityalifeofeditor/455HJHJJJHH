@@ -8,9 +8,6 @@ class QueueDB:
     @staticmethod
     async def add_to_queue(user_id: int, task: Dict) -> bool:
         """Add task to user's queue"""
-        if not await db.is_connected():
-            return False
-        
         collection = db.get_collection("queue")
         await collection.update_one(
             {"_id": user_id},
@@ -39,9 +36,6 @@ class QueueDB:
     @staticmethod
     async def get_queue(user_id: int) -> Dict:
         """Get user's queue"""
-        if not await db.is_connected():
-            return {"total": 0, "queue": [], "active": False}
-        
         collection = db.get_collection("queue")
         data = await collection.find_one({"_id": user_id})
         
@@ -59,9 +53,6 @@ class QueueDB:
     @staticmethod
     async def remove_from_queue(user_id: int, task_index: int = 0) -> bool:
         """Remove task from queue"""
-        if not await db.is_connected():
-            return False
-        
         collection = db.get_collection("queue")
         
         if task_index == 0:
@@ -87,9 +78,6 @@ class QueueDB:
     @staticmethod
     async def clear_queue(user_id: int) -> bool:
         """Clear user's entire queue"""
-        if not await db.is_connected():
-            return False
-        
         collection = db.get_collection("queue")
         await collection.update_one(
             {"_id": user_id},
@@ -100,9 +88,6 @@ class QueueDB:
     @staticmethod
     async def set_queue_active(user_id: int, active: bool) -> bool:
         """Set queue active status"""
-        if not await db.is_connected():
-            return False
-        
         collection = db.get_collection("queue")
         await collection.update_one(
             {"_id": user_id},
