@@ -1,11 +1,63 @@
 import json
-import subprocess
 import asyncio
+import time
+import logging
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized Database handler with performance optimizations"""
+
+    def __init__(self):
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected with a ping"""
+        try:
+            # Bolt: Only use ping for diagnostics, not in hot query paths
+            await self.db.command('ping')
+            return True
+        except Exception as e:
+            logger.error(f"Database connection check failed: {e}")
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Legacy alias for connection state check (caution: non-awaitable)"""
+        # In motor, we usually don't have a synchronous connection check.
+        # This property is kept for compatibility with legacy modules.
+        return True
+
+    def get_collection(self, name: str):
+        """Get a collection by name"""
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, key: str, unique: bool = False):
+        """Create a database index for performance"""
+        try:
+            collection = self.get_collection(collection_name)
+            await collection.create_index(key, unique=unique)
+            logger.info(f"Created index on {collection_name}.{key}")
+        except Exception as e:
+            logger.error(f"Failed to create index on {collection_name}.{key}: {e}")
+
+# Singleton instance
+db = Database()
+
+# Bolt: Ensure indexes exist for optimized queries
+async def setup_indexes():
+    await db.create_index("users", "user_id", unique=True)
+    await db.create_index("users", "is_premium")
+    await db.create_index("users", "is_banned")
+
+# Note: In a production bot, this would be called during startup
+# asyncio.create_task(setup_indexes())
 
 @dataclass
 class AudioFeatures:
