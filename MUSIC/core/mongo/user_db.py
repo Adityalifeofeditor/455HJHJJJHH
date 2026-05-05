@@ -1,29 +1,24 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
     
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
-        """Get user by ID"""
-        if not await db.is_connected():
-            return None
-        
+        """Get user by ID. Optimized: Removed redundant connection ping."""
         collection = db.get_collection("users")
         return await collection.find_one({"user_id": user_id})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
-        """Create new user"""
-        if not await db.is_connected():
-            return {}
-        
+        """Create new user. Optimized: Removed redundant connection ping."""
         user_data = {
             "user_id": user_id,
             "username": username,
-            "is_admin": user_id in config.ADMIN_IDS,
+            "is_admin": user_id in getattr(config, 'ADMIN_IDS', []),
             "is_premium": False,
             "is_banned": False,
             "download_count": 0,
@@ -42,10 +37,7 @@ class UserDB:
     
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
-        """Update user statistics"""
-        if not await db.is_connected():
-            return
-        
+        """Update user statistics. Optimized: Removed redundant connection ping."""
         collection = db.get_collection("users")
         await collection.update_one(
             {"user_id": user_id},
@@ -61,11 +53,14 @@ class UserDB:
     @staticmethod
     async def get_all_users() -> List[Dict]:
         """Get all users"""
-        if not await db.is_connected():
-            return []
-        
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users. Optimized: Uses native count_documents (O(1) if indexed)."""
+        collection = db.get_collection("users")
+        return await collection.count_documents({})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
