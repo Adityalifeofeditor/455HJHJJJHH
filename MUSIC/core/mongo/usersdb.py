@@ -10,38 +10,30 @@ db = db.users_db
 # ----------------------------------------------------------- #
 
 async def get_users():
+  """Get all user IDs - Optimized with projection"""
   user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
+  async for user in db.users.find({"user": {"$gt": 0}}, {"user": 1, "_id": 0}):
     user_list.append(user['user'])
   return user_list
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  """Check if user exists - Optimized to O(1) using find_one"""
+  return bool(await db.users.find_one({"user": user}))
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Add user - Optimized to atomic update with upsert"""
+  await db.users.update_one(
+    {"user": user},
+    {"$setOnInsert": {"user": user}},
+    upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Delete user - Optimized by removing redundant existence check"""
+  await db.users.delete_one({"user": user})
