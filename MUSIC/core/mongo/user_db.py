@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
@@ -84,3 +85,24 @@ class UserDB:
             "joined_at": user.get("joined_at"),
             "last_active": user.get("last_active")
         }
+
+    @staticmethod
+    async def count_users() -> int:
+        """Optimized: Native count for total users"""
+        if not await db.is_connected():
+            return 0
+        return await db.get_collection("users").count_documents({})
+
+    @staticmethod
+    async def count_premium_users() -> int:
+        """Optimized: Native count for premium users"""
+        if not await db.is_connected():
+            return 0
+        return await db.get_collection("users").count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned_users() -> int:
+        """Optimized: Native count for banned users"""
+        if not await db.is_connected():
+            return 0
+        return await db.get_collection("users").count_documents({"is_banned": True})
