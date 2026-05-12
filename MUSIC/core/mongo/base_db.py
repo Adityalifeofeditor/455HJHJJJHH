@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+from config import MONGO_URI, DB_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +144,7 @@ class AudioFeatureExtractor:
                 summary.append(f"• {key.title()}: `{value}`")
         
         return "\n".join(summary)
-    
+
     @staticmethod
     def get_compression_recommendation(features: AudioFeatures) -> Dict[str, Any]:
         """Recommend compression settings based on audio features"""
@@ -189,3 +192,29 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(MONGO_URI)
+        self.db = self._client[DB_NAME]
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception:
+            return False
+
+    @property
+    def connected(self) -> bool:
+        return True
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, keys: List[tuple], **kwargs):
+        collection = self.get_collection(collection_name)
+        return await collection.create_index(keys, **kwargs)
+
+db = Database()
