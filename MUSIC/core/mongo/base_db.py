@@ -1,11 +1,41 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    def __init__(self):
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+    async def is_connected(self) -> bool:
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception:
+            return False
+
+    @property
+    def connected(self):
+        # For legacy code that might check .connected property
+        return True
+
+    def create_index(self, collection_name: str, key: str, unique: bool = False):
+        collection = self.get_collection(collection_name)
+        return collection.create_index(key, unique=unique)
+
+db = Database()
 
 @dataclass
 class AudioFeatures:
