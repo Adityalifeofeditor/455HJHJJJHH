@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -67,6 +68,15 @@ class UserDB:
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
     
+    @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Count users matching filters"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
+
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
         """Get user statistics"""
