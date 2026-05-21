@@ -84,3 +84,10 @@ class UserDB:
             "joined_at": user.get("joined_at"),
             "last_active": user.get("last_active")
         }
+
+    @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Count users with optional filters (Optimized server-side)"""
+        # Removed is_connected check to save a ping round-trip
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
