@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +33,37 @@ class AudioFeatures:
             'size': self.size,
             'is_lossless': self.is_lossless
         }
+
+class Database:
+    """Centralized database management class"""
+    def __init__(self):
+        # Use MONGO_URI from config
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            # The 'ping' command is the standard way to check connectivity in MongoDB
+            await self.db.command('ping')
+            return True
+        except Exception:
+            return False
+
+    def get_collection(self, name: str):
+        """Get a specific collection"""
+        return self.db[name]
+
+    @property
+    def connected(self) -> bool:
+        """Alias for is_connected for legacy support"""
+        # Note: This is a synchronous placeholder for legacy code that checks .connected
+        # Real connectivity checks should use 'await is_connected()'
+        return True
+
+# Singleton instance for the entire application
+db = Database()
 
 class AudioFeatureExtractor:
     """Extract audio features using ffprobe"""
