@@ -1,0 +1,3 @@
+## 2025-05-15 - Native MongoDB Operations vs In-memory O(N) processing
+**Learning:** Fetching an entire collection of users (even just their IDs) into an in-memory Python list to check for existence or to count them is a massive bottleneck. As the database grows, this leads to linear O(N) time complexity and high memory consumption. Replacing these with native MongoDB operations like `find_one`, `count_documents`, and `update_one` with `upsert=True` offloads the work to the database engine, reducing data transfer and latency by orders of magnitude.
+**Action:** Always prefer native MongoDB operators for membership checks, counting, and atomic updates. Use projections `{"field": 1, "_id": 0}` when fetching lists to minimize payload size.
