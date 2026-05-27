@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +192,35 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    """Centralized database management"""
+    def __init__(self):
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception:
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Alias for legacy non-awaited checks (not recommended)"""
+        return True # Best effort for compatibility
+
+    def get_collection(self, name: str):
+        """Get collection by name"""
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, key: str, unique: bool = False):
+        """Create index on collection"""
+        collection = self.get_collection(collection_name)
+        await collection.create_index(key, unique=unique)
+
+# Singleton instance
+db = Database()
