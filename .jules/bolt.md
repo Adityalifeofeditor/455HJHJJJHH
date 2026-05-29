@@ -1,0 +1,3 @@
+## 2025-05-15 - Native MongoDB Operations vs In-Memory O(N) Processing
+**Learning:** Fetching all documents from a collection to perform membership checks or count records in Python is extremely inefficient. For a user database, this scales poorly as the user base grows, leading to high latency and memory pressure. Projections should be used to minimize data transfer when only specific fields are needed.
+**Action:** Always prefer `find_one`, `count_documents`, and `update_one` with `upsert=True` over `to_list()` followed by Python-side filtering. Use projections like `{"_id": 1}` or `{"user": 1, "_id": 0}` to reduce payload size.
