@@ -17,6 +17,7 @@ class UserDB:
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
         """Create new user"""
+        import config
         if not await db.is_connected():
             return {}
         
