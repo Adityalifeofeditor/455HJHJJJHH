@@ -1,9 +1,11 @@
 import json
-import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +143,7 @@ class AudioFeatureExtractor:
                 summary.append(f"• {key.title()}: `{value}`")
         
         return "\n".join(summary)
-    
+
     @staticmethod
     def get_compression_recommendation(features: AudioFeatures) -> Dict[str, Any]:
         """Recommend compression settings based on audio features"""
@@ -189,3 +191,36 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self._last_connected = False
+        self._last_check = 0
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        # Simple caching for connection check
+        if time.time() - self._last_check < 60:
+            return self._last_connected
+
+        try:
+            await self.db.command('ping')
+            self._last_connected = True
+        except Exception:
+            self._last_connected = False
+
+        self._last_check = time.time()
+        return self._last_connected
+
+    @property
+    def connected(self) -> bool:
+        """Compatibility alias for is_connected (Note: returns last known state)"""
+        return self._last_connected
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+db = Database()
