@@ -1,47 +1,48 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+# Get the 'users_db' collection from the database
+users_col = db.get_collection("users_db")
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+    """
+    Optimized: Returns a list of all user IDs.
+    Uses projection to minimize data transfer.
+    """
+    user_list = []
+    # Using projection to only fetch the 'user' field
+    async for user in users_col.find({"user": {"$gt": 0}}, {"user": 1, "_id": 0}):
+        user_list.append(user['user'])
+    return user_list
 
 # ----------------------------------------------------------- #
 
-async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+async def get_user(user_id):
+    """
+    Optimized: Checks if a user exists in O(1) time.
+    """
+    user = await users_col.find_one({"user": user_id})
+    return True if user else False
     
 # ----------------------------------------------------------- #
 
-async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+async def add_user(user_id):
+    """
+    Optimized: Adds a user atomically using upsert.
+    Eliminates redundant get_users() call.
+    """
+    await users_col.update_one(
+        {"user": user_id},
+        {"$set": {"user": user_id}},
+        upsert=True
+    )
 
 # ----------------------------------------------------------- #
 
-async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+async def del_user(user_id):
+    """
+    Optimized: Deletes a user directly.
+    Eliminates redundant get_users() call.
+    """
+    await users_col.delete_one({"user": user_id})
