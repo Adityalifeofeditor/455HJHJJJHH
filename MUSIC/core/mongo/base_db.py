@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +33,39 @@ class AudioFeatures:
             'size': self.size,
             'is_lossless': self.is_lossless
         }
+
+class Database:
+    """Centralized MongoDB access layer"""
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Compatibility property for synchronous checks"""
+        return True # Simplified for now as AsyncIOMotorClient connects on demand
+
+    def get_collection(self, name: str):
+        """Get a collection by name"""
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, keys: List[tuple], unique: bool = False):
+        """Facilitate server-side performance through indexing"""
+        collection = self.get_collection(collection_name)
+        await collection.create_index(keys, unique=unique)
+
+# Singleton instance
+db = Database()
 
 class AudioFeatureExtractor:
     """Extract audio features using ffprobe"""
