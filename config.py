@@ -44,3 +44,6 @@ LOG_FORMAT = '{"time":"%(asctime)s","level":"%(levelname)s","module":"%(name)s",
 # Create directories
 for directory in [DOWNLOAD_DIR, TEMP_DIR, LOG_DIR]:
     os.makedirs(directory, exist_ok=True)
+
+# Legacy Database Support
+MONGO_DB = MONGO_URI

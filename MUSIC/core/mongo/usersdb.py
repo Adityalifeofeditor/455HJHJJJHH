@@ -4,44 +4,34 @@ from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
 
 mongo = MongoCli(MONGO_DB)
 db = mongo.users
-db = db.users_db
+users_col = db.users
 
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Get all users (Optimized using server-side distinct)"""
+  return await users_col.distinct("user")
 
 # ----------------------------------------------------------- #
 
 async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+  """Check if user exists (Optimized to O(1) using find_one)"""
+  res = await users_col.find_one({"user": user})
+  return True if res else False
     
 # ----------------------------------------------------------- #
 
 async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
+  """Add new user (Optimized to O(1) using update_one with upsert)"""
+  await users_col.update_one(
+      {"user": user},
+      {"$set": {"user": user}},
+      upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
 async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  """Delete user (Optimized to O(1) using delete_one)"""
+  await users_col.delete_one({"user": user})

@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -8,18 +9,12 @@ class UserDB:
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
         """Get user by ID"""
-        if not await db.is_connected():
-            return None
-        
         collection = db.get_collection("users")
         return await collection.find_one({"user_id": user_id})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
         """Create new user"""
-        if not await db.is_connected():
-            return {}
-        
         user_data = {
             "user_id": user_id,
             "username": username,
@@ -43,9 +38,6 @@ class UserDB:
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
         """Update user statistics"""
-        if not await db.is_connected():
-            return
-        
         collection = db.get_collection("users")
         await collection.update_one(
             {"user_id": user_id},
@@ -60,12 +52,21 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
-        if not await db.is_connected():
-            return []
-        
+        """Get all users (Warning: O(N) memory usage for large collections)"""
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs using server-side distinct (O(1) memory per document)"""
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
+
+    @staticmethod
+    async def count_users(query: Dict = None) -> int:
+        """Count users matching query using server-side count_documents"""
+        collection = db.get_collection("users")
+        return await collection.count_documents(query or {})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
