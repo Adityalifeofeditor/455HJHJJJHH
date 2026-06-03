@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets/Sessions
+*.session
+*.session-journal
+.env
+
+# Downloads/Logs
+downloads/
+temp/
+logs/
