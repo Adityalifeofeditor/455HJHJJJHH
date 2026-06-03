@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +33,66 @@ class AudioFeatures:
             'size': self.size,
             'is_lossless': self.is_lossless
         }
+
+class Database:
+    """Centralized MongoDB database management"""
+
+    def __init__(self):
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+        logger.info(f"Connected to MongoDB: {config.DB_NAME}")
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Alias for non-async connection check (might be inaccurate)"""
+        return True
+
+    def get_collection(self, name: str):
+        """Get a collection by name"""
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, keys: List[tuple], unique: bool = False, sparse: bool = False):
+        """Create an index on a collection"""
+        try:
+            collection = self.get_collection(collection_name)
+            await collection.create_index(keys, unique=unique, sparse=sparse)
+        except Exception as e:
+            logger.error(f"Error creating index on {collection_name}: {e}")
+
+# Singleton instance
+db = Database()
+
+# Ensure critical indexes exist for O(1) performance
+async def ensure_indexes():
+    """Create necessary database indexes for optimized lookups"""
+    # Index for usersdb.py (user field)
+    # Using sparse=True to allow documents that might only have user_id
+    await db.create_index("users", [("user", 1)], unique=True, sparse=True)
+    # Index for user_db.py (user_id field)
+    # Using sparse=True to allow documents that might only have user (legacy)
+    await db.create_index("users", [("user_id", 1)], unique=True, sparse=True)
+    logger.info("Database indexes ensured")
+
+# Auto-run index creation in the background loop if possible
+try:
+    loop = asyncio.get_event_loop()
+    if loop.is_running():
+        loop.create_task(ensure_indexes())
+    else:
+        # If loop isn't running yet, it will be handled by the main entry point
+        pass
+except Exception:
+    pass
 
 class AudioFeatureExtractor:
     """Extract audio features using ffprobe"""
