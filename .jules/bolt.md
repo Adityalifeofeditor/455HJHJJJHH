@@ -1,0 +1,3 @@
+## 2025-05-15 - Optimized User Statistics and Counting
+**Learning:** Fetching all user documents from MongoDB simply to count them or extract a list of IDs is a significant performance bottleneck (O(N) memory and bandwidth). Native MongoDB operations like `count_documents` and `distinct` offload this work to the database engine and reduce data transfer by orders of magnitude. Also, redundant database `ping` calls (via `is_connected`) before every query significantly increase latency.
+**Action:** Use native MongoDB operators for aggregations and counts. Prefer `try/except` for connection handling over pre-query pings to reduce network round-trips.
