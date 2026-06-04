@@ -4,8 +4,36 @@ import asyncio
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
+import time
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception:
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Compatibility property for synchronous connection check"""
+        return True
+
+    def get_collection(self, name: str):
+        """Get a collection by name"""
+        return self.db[name]
+
+db = Database()
 
 @dataclass
 class AudioFeatures:

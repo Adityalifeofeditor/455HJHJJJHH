@@ -1,6 +1,10 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
+import logging
+
+logger = logging.getLogger(__name__)
 
 class UserDB:
     """User database operations"""
@@ -8,18 +12,16 @@ class UserDB:
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
         """Get user by ID"""
-        if not await db.is_connected():
+        try:
+            collection = db.get_collection("users")
+            return await collection.find_one({"user_id": user_id})
+        except Exception as e:
+            logger.error(f"Error getting user {user_id}: {e}")
             return None
-        
-        collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
         """Create new user"""
-        if not await db.is_connected():
-            return {}
-        
         user_data = {
             "user_id": user_id,
             "username": username,
@@ -32,40 +34,65 @@ class UserDB:
             "last_active": datetime.now()
         }
         
-        collection = db.get_collection("users")
-        await collection.update_one(
-            {"user_id": user_id},
-            {"$set": user_data},
-            upsert=True
-        )
-        return user_data
+        try:
+            collection = db.get_collection("users")
+            await collection.update_one(
+                {"user_id": user_id},
+                {"$set": user_data},
+                upsert=True
+            )
+            return user_data
+        except Exception as e:
+            logger.error(f"Error creating user {user_id}: {e}")
+            return {}
     
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
         """Update user statistics"""
-        if not await db.is_connected():
-            return
-        
-        collection = db.get_collection("users")
-        await collection.update_one(
-            {"user_id": user_id},
-            {
-                "$inc": {
-                    "download_count": 1,
-                    "total_size_processed": file_size
-                },
-                "$set": {"last_active": datetime.now()}
-            }
-        )
+        try:
+            collection = db.get_collection("users")
+            await collection.update_one(
+                {"user_id": user_id},
+                {
+                    "$inc": {
+                        "download_count": 1,
+                        "total_size_processed": file_size
+                    },
+                    "$set": {"last_active": datetime.now()}
+                }
+            )
+        except Exception as e:
+            logger.error(f"Error updating stats for user {user_id}: {e}")
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
         """Get all users"""
-        if not await db.is_connected():
+        try:
+            collection = db.get_collection("users")
+            return await collection.find({}).to_list(length=None)
+        except Exception as e:
+            logger.error(f"Error getting all users: {e}")
             return []
-        
-        collection = db.get_collection("users")
-        return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Count users with filters (more efficient than getting all users)"""
+        try:
+            collection = db.get_collection("users")
+            return await collection.count_documents(filters or {})
+        except Exception as e:
+            logger.error(f"Error counting users: {e}")
+            return 0
+
+    @staticmethod
+    async def get_user_ids() -> List[int]:
+        """Get all user IDs efficiently (for broadcasting)"""
+        try:
+            collection = db.get_collection("users")
+            return await collection.distinct("user_id")
+        except Exception as e:
+            logger.error(f"Error getting user IDs: {e}")
+            return []
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
