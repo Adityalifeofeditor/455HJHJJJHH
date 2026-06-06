@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -12,7 +13,7 @@ class UserDB:
             return None
         
         collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
@@ -22,6 +23,7 @@ class UserDB:
         
         user_data = {
             "user_id": user_id,
+            "user": user_id,
             "username": username,
             "is_admin": user_id in config.ADMIN_IDS,
             "is_premium": False,
@@ -33,6 +35,7 @@ class UserDB:
         }
         
         collection = db.get_collection("users")
+        # Optimization: use user_id as primary key to avoid $or in upsert
         await collection.update_one(
             {"user_id": user_id},
             {"$set": user_data},
@@ -48,7 +51,7 @@ class UserDB:
         
         collection = db.get_collection("users")
         await collection.update_one(
-            {"user_id": user_id},
+            {"$or": [{"user_id": user_id}, {"user": user_id}]},
             {
                 "$inc": {
                     "download_count": 1,
@@ -66,6 +69,15 @@ class UserDB:
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Count users with optional filters (Server-side optimization)"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:

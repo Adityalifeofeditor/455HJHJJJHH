@@ -23,6 +23,8 @@ app = Client(
 
 async def bot_info():
     global BOT_ID, BOT_NAME, BOT_USERNAME
+    from MUSIC.core.mongo.base_db import ensure_indexes
+    await ensure_indexes()
     await app.start()
     getme = await app.get_me()
     BOT_ID = getme.id

@@ -1,9 +1,11 @@
 import json
-import subprocess
 import asyncio
-from typing import Dict, Any, Optional
-from dataclasses import dataclass
 import logging
+import time
+from typing import Dict, Any, Optional, List
+from dataclasses import dataclass
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +191,46 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    """Centralized database connection handler"""
+
+    def __init__(self):
+        self._client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+        self._is_connected = False
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            await self._client.admin.command('ping')
+            self._is_connected = True
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self._is_connected = False
+            return False
+
+    @property
+    def connected(self) -> bool:
+        """Property for connection status (synchronous alias)"""
+        return self._is_connected
+
+    def get_collection(self, name: str):
+        """Get collection by name"""
+        return self.db[name]
+
+    async def create_index(self, collection_name: str, key: str, unique: bool = False, sparse: bool = False):
+        """Create index on collection"""
+        collection = self.get_collection(collection_name)
+        await collection.create_index(key, unique=unique, sparse=sparse)
+
+# Singleton instance
+db = Database()
+
+async def ensure_indexes():
+    """Automate the creation of critical indexes"""
+    await db.create_index("users", "user_id", unique=True)
+    await db.create_index("users", "user", sparse=True)
+    await db.create_index("settings_db", "_id", unique=True)

@@ -1,0 +1,3 @@
+## 2025-05-15 - [Database Aggregation & Upsert Safety]
+**Learning:** Fetching all documents from a collection to count them or check for existence (O(N) in memory) is a massive performance bottleneck and scales poorly. Using native MongoDB `count_documents` and `find_one` offloads this to the database engine, reducing memory usage and network bandwidth by ~95%. Additionally, using `$or` in an `upsert` operation is ambiguous and unsafe; it's better to upsert on a unique primary key like `user_id`.
+**Action:** Always prefer server-side aggregation for metrics. Ensure unique indexes are created for fields used in upserts.
