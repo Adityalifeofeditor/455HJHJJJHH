@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +192,37 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        # Match legacy database name "users"
+        self.db = self._client["users"]
+        self.start_time = time.time()
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+    async def is_connected(self) -> bool:
+        try:
+            await self.db.command('ping')
+            return True
+        except Exception:
+            return False
+
+    async def ensure_indexes(self):
+        """Create necessary indexes for better performance"""
+        try:
+            # Standardize on 'users_db' collection for user data
+            users_db = self.get_collection("users_db")
+            # Use separate unique indexes with sparse=True to allow either field to be present
+            await users_db.create_index("user_id", unique=True, sparse=True)
+            await users_db.create_index("user", unique=True, sparse=True)
+            await users_db.create_index("is_premium")
+            await users_db.create_index("is_banned")
+
+            logger.info("Database indexes ensured on 'users_db' collection.")
+        except Exception as e:
+            logger.error(f"Error ensuring indexes: {e}")
+
+db = Database()

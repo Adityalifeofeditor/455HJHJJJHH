@@ -1,6 +1,7 @@
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from MUSIC import app
+from MUSIC.core.mongo import UserDB
 import sys, os
 from config import OWNER_ID
 
@@ -10,7 +11,9 @@ async def start_command(client: Client, message: Message):
     user_id = message.from_user.id
     username = message.from_user.username
     
-    # Create or update user    
+    # Create or update user
+    await UserDB.create_user(user_id, username)
+
     welcome_text = (
         "🎵 **Audio Queue Bot**\n\n"
         "📥 Send me audio files or documents\n"

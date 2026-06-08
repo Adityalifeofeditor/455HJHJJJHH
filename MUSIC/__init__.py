@@ -36,6 +36,14 @@ async def bot_info():
 
 loop.run_until_complete(bot_info())
 
+# ----------------------------Indexes----------------------------- #
+
+async def ensure_indexes():
+    from MUSIC.core.mongo import db
+    await db.ensure_indexes()
+
+loop.run_until_complete(ensure_indexes())
+
 # ---------------------------------------------------------------- #
 
 
