@@ -1,11 +1,61 @@
+import logging
+import motor.motor_asyncio
+import config
+import time
 import json
-import subprocess
 import asyncio
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized MongoDB database management"""
+
+    def __init__(self):
+        self.client = None
+        self._db = None
+        self.connected = False
+        self.start_time = time.time()
+
+    async def connect(self):
+        """Initialize database connection"""
+        if self.connected:
+            return
+
+        try:
+            self.client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+            self._db = self.client[config.DB_NAME]
+            # Ping database to verify connection
+            await self.client.admin.command('ping')
+            self.connected = True
+            logger.info("✅ MongoDB connected successfully")
+        except Exception as e:
+            logger.error(f"❌ MongoDB connection error: {e}")
+            self.connected = False
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected, try to reconnect if not"""
+        if not self.connected:
+            await self.connect()
+        return self.connected
+
+    def get_collection(self, name: str):
+        """Get MongoDB collection"""
+        if self._db is None:
+            self.client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+            self._db = self.client[config.DB_NAME]
+        return self._db[name]
+
+    async def close(self):
+        """Close database connection"""
+        if self.client:
+            self.client.close()
+            self.connected = False
+            logger.info("MongoDB connection closed")
+
+# Global database instance
+db = Database()
 
 @dataclass
 class AudioFeatures:
