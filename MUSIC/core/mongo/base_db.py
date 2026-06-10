@@ -1,12 +1,40 @@
-import json
-import subprocess
-import asyncio
+import motor.motor_asyncio
+import config
+import time
+import logging
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
+import json
+import asyncio
 
 logger = logging.getLogger(__name__)
 
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+        self.connected = False
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected without redundant pings"""
+        if self.connected:
+            return True
+        try:
+            await self._client.admin.command('ping')
+            self.connected = True
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self.connected = False
+            return False
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+db = Database()
+
+# Backward compatibility for AudioFeatureExtractor
 @dataclass
 class AudioFeatures:
     """Audio feature extraction result"""

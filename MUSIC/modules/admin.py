@@ -505,11 +505,10 @@ class AdminHandler:
             from MUSIC.core.mongo import db
             uptime = time.time() - db.start_time if hasattr(db, 'start_time') else 0
             
-            # User stats
-            users = await UserDB.get_all_users()
-            total_users = len(users)
-            total_premium = len([u for u in users if u.get("is_premium")])
-            total_banned = len([u for u in users if u.get("is_banned")])
+            # User stats (Optimized server-side counting)
+            total_users = await UserDB.count_users()
+            total_premium = await UserDB.count_users({"is_premium": True})
+            total_banned = await UserDB.count_users({"is_banned": True})
             
             # Queue stats (simplified)
             from MUSIC.core.mongo.queue_db import QueueDB
