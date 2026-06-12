@@ -2,6 +2,7 @@ import asyncio
 from pyrogram import Client
 from pyrogram.enums import ParseMode
 from config import API_ID, API_HASH, BOT_TOKEN
+from MUSIC.core.mongo.base_db import ensure_indexes
 
 
 # ---------------------------------------------------------------- #
@@ -24,6 +25,7 @@ app = Client(
 async def bot_info():
     global BOT_ID, BOT_NAME, BOT_USERNAME
     await app.start()
+    await ensure_indexes()
     getme = await app.get_me()
     BOT_ID = getme.id
     BOT_USERNAME = getme.username

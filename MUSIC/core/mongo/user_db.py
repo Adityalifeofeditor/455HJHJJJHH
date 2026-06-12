@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
@@ -12,7 +13,7 @@ class UserDB:
             return None
         
         collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
@@ -48,7 +49,7 @@ class UserDB:
         
         collection = db.get_collection("users")
         await collection.update_one(
-            {"user_id": user_id},
+            {"$or": [{"user_id": user_id}, {"user": user_id}]},
             {
                 "$inc": {
                     "download_count": 1,
@@ -68,6 +69,15 @@ class UserDB:
         return await collection.find({}).to_list(length=None)
     
     @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Count users with optional filters"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
+
+    @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
         """Get user statistics"""
         user = await UserDB.get_user(user_id)
@@ -75,7 +85,7 @@ class UserDB:
             return {}
         
         return {
-            "user_id": user.get("user_id"),
+            "user_id": user.get("user_id") or user.get("user"),
             "username": user.get("username"),
             "download_count": user.get("download_count", 0),
             "total_size_processed": user.get("total_size_processed", 0),
