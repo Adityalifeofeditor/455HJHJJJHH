@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +192,40 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    """Centralized database connection handler"""
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self.connected = False
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check if connected to MongoDB"""
+        if self.connected:
+            return True
+        try:
+            await self._client.admin.command('ping')
+            self.connected = True
+            return True
+        except Exception as e:
+            logger.error(f"MongoDB connection error: {e}")
+            return False
+
+    def get_collection(self, name: str):
+        """Get a collection from the database"""
+        return self.db[name]
+
+db = Database()
+
+async def ensure_indexes():
+    """Ensure required database indexes exist"""
+    try:
+        users = db.get_collection("users")
+        await users.create_index("user_id", unique=True, sparse=True)
+
+        users_db = db.get_collection("users_db")
+        await users_db.create_index("user", unique=True, sparse=True)
+    except Exception as e:
+        logger.error(f"Error creating indexes: {e}")

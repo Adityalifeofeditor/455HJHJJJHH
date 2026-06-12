@@ -1,0 +1,3 @@
+## 2025-05-15 - [Database Optimization: Native Queries vs In-Memory Processing]
+**Learning:** In-memory O(N) checks for user existence and statistics (e.g., `if user in await get_users()`) are significant bottlenecks as the database grows. Replacing them with native MongoDB operations like `find_one`, `update_one` with `upsert=True`, and `count_documents` offloads processing to the database engine and reduces data transfer by orders of magnitude.
+**Action:** Always prefer native database operators (aggregation, distinct, count) over fetching large datasets for in-memory processing. Use `$or` filters for backward compatibility when transitioning from non-uniform schemas. Ensure critical indexes are created during application startup to support these optimized queries.
