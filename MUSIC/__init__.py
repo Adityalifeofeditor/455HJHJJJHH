@@ -33,6 +33,10 @@ async def bot_info():
     else:
         BOT_NAME = getme.first_name
 
+    # Ensure database indexes for performance
+    from MUSIC.core.mongo.base_db import ensure_indexes
+    await ensure_indexes()
+
 
 loop.run_until_complete(bot_info())
 

@@ -1,9 +1,11 @@
 import json
-import subprocess
 import asyncio
-from typing import Dict, Any, Optional
-from dataclasses import dataclass
 import logging
+import time
+from typing import Dict, Any, Optional, List
+from dataclasses import dataclass
+import motor.motor_asyncio
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,70 @@ class AudioFeatures:
             'size': self.size,
             'is_lossless': self.is_lossless
         }
+
+class Database:
+    """Centralized MongoDB database connection handler"""
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self._client[config.DB_NAME]
+        self._connected = False
+        self._last_ping = 0
+        self.start_time = time.time()
+        logger.info("Initializing Database singleton")
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected with smart caching"""
+        now = time.time()
+        # Re-verify connection every 30 seconds if it was connected
+        if self._connected and (now - self._last_ping) < 30:
+            return True
+
+        try:
+            await self._client.admin.command('ping')
+            self._connected = True
+            self._last_ping = now
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self._connected = False
+            return False
+
+    @property
+    def client(self):
+        """Expose the motor client"""
+        return self._client
+
+    def get_collection(self, name: str):
+        """Get a collection from the default database"""
+        return self.db[name]
+
+    def get_db(self, name: str):
+        """Get a specific database by name"""
+        return self._client[name]
+
+    @property
+    def users(self):
+        """Legacy access to 'users' collection"""
+        return self.get_collection("users")
+
+    @property
+    def users_db(self):
+        """Legacy access to 'users_db' collection"""
+        return self.get_collection("users_db")
+
+    async def create_index(self, collection_name: str, key: str, unique: bool = False, sparse: bool = False):
+        """Create an index on a collection"""
+        collection = self.get_collection(collection_name)
+        await collection.create_index(key, unique=unique, sparse=sparse)
+        logger.info(f"Created index on {collection_name}.{key} (unique={unique}, sparse={sparse})")
+
+    def get_compression_recommendation(self, features: AudioFeatures) -> Dict[str, Any]:
+        """Suggest audio processing strategies based on file format and bitrate"""
+        # Delegating to the static method in AudioFeatureExtractor for consistency
+        return AudioFeatureExtractor.get_compression_recommendation(features)
+
+# Initialize database singleton
+db = Database()
 
 class AudioFeatureExtractor:
     """Extract audio features using ffprobe"""
@@ -189,3 +255,12 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+async def ensure_indexes():
+    """Automate creation of unique and sparse indexes for user collections"""
+    if await db.is_connected():
+        await db.create_index("users", "user_id", unique=True)
+        await db.create_index("users", "user", sparse=True)
+        await db.create_index("users_db", "user", unique=True)
+        await db.create_index("users_db", "user_id", sparse=True)
+        logger.info("Database indexes ensured")

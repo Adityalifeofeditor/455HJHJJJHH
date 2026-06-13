@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -84,3 +85,12 @@ class UserDB:
             "joined_at": user.get("joined_at"),
             "last_active": user.get("last_active")
         }
+
+    @staticmethod
+    async def count_users(filters: Optional[Dict] = None) -> int:
+        """Count users with optional filters"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
