@@ -1,11 +1,75 @@
 import json
 import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+import motor.motor_asyncio
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized MongoDB connection handler"""
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(config.MONGO_URI)
+        self._db = self._client[config.DB_NAME]
+        self.start_time = time.time()
+        self._last_ping = 0
+        self.connected = False
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected with smart caching"""
+        now = time.time()
+        if self.connected and (now - self._last_ping) < 30:
+            return True
+
+        try:
+            await self._client.admin.command('ping')
+            self.connected = True
+            self._last_ping = now
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self.connected = False
+            return False
+
+    def get_collection(self, name: str):
+        """Get a collection by name"""
+        return self._db[name]
+
+    def get_db(self, name: str):
+        """Get a database by name"""
+        return self._client[name]
+
+    async def create_index(self, collection_name: str, key: str, unique: bool = False):
+        """Create an index on a collection"""
+        try:
+            collection = self.get_collection(collection_name)
+            await collection.create_index(key, unique=unique, sparse=True)
+            logger.info(f"Created index on {collection_name}.{key}")
+        except Exception as e:
+            logger.error(f"Error creating index on {collection_name}.{key}: {e}")
+
+async def ensure_indexes():
+    """Automated index creation for performance"""
+    if not await db.is_connected():
+        return
+
+    # Users collection indexes
+    await db.create_index("users", "user_id", unique=True)
+    await db.create_index("users", "user", unique=True)
+
+    # Legacy users_db collection indexes
+    try:
+        users_db = db.get_db("users").users_db
+        await users_db.users.create_index("user", unique=True, sparse=True)
+        await users_db.users.create_index("user_id", unique=True, sparse=True)
+    except Exception:
+        pass
+
+db = Database()
 
 @dataclass
 class AudioFeatures:

@@ -1,0 +1,3 @@
+## 2025-05-15 - [Database Performance Optimization]
+**Learning:** Fetching all user documents from MongoDB just to count them or check for existence (O(N) in memory) is a major performance bottleneck that scales poorly. Using native MongoDB operators like `count_documents` and `find_one` offloads this work to the database engine, reducing data transfer and memory usage significantly.
+**Action:** Always prefer server-side aggregation and native operators over in-memory list processing for database collections. Implement unique indexes on look-up keys (like `user_id`) to ensure O(1) performance.
