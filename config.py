@@ -12,7 +12,8 @@ BOT_OWNER_ID = int(os.getenv("BOT_OWNER_ID", 6441347235))
 ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", str(OWNER_ID)).split() if x]
 
 # Database
-MONGO_URI = os.getenv("MONGO_URI", "mongodb+srv://adam822728:iP9ESt5vyfwDRxNB@cluster0.r82vfuz.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
+MONGO_URI = os.getenv("MONGO_URI", "your_mongodb_uri_here")
+MONGO_DB = MONGO_URI
 DB_NAME = os.getenv("DB_NAME", "audio_bot")
 
 # Paths

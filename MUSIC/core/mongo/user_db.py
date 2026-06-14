@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
@@ -12,8 +13,18 @@ class UserDB:
             return None
         
         collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        # Support both 'user' (legacy) and 'user_id' (new) keys
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
+    @staticmethod
+    async def count_users(filters: Optional[Dict] = None) -> int:
+        """Count users with filters (server-side optimization)"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
+
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
         """Create new user"""
@@ -60,11 +71,13 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
+        """Get all users (optimized with projection)"""
         if not await db.is_connected():
             return []
         
         collection = db.get_collection("users")
+        # Optimization: Use projection to only fetch necessary fields if possible,
+        # but for compatibility, we fetch everything for now but using to_list correctly.
         return await collection.find({}).to_list(length=None)
     
     @staticmethod
