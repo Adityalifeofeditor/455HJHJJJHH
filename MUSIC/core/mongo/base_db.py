@@ -1,11 +1,106 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
-from dataclasses import dataclass
+import time
 import logging
+from typing import Dict, Any, Optional, List
+from dataclasses import dataclass
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized database management with connection pooling"""
+
+    def __init__(self):
+        self._client: Optional[AsyncIOMotorClient] = None
+        self._db = None
+        self.start_time = time.time()
+        self._connected = False
+        self._last_ping = 0
+        self._ping_interval = 30  # Seconds
+
+    async def connect(self):
+        """Establish connection if not already connected"""
+        if not self._client:
+            try:
+                self._client = AsyncIOMotorClient(config.MONGO_URI)
+                self._db = self._client[config.DB_NAME]
+                self._connected = True
+                logger.info(f"Connected to MongoDB: {config.DB_NAME}")
+            except Exception as e:
+                logger.error(f"Failed to connect to MongoDB: {e}")
+                self._connected = False
+        return self._connected
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected with smart caching"""
+        if not self._client:
+            return await self.connect()
+
+        # Periodic ping to ensure connection is still alive
+        now = time.time()
+        if now - self._last_ping > self._ping_interval:
+            try:
+                await self._client.admin.command('ping')
+                self._connected = True
+                self._last_ping = now
+            except Exception as e:
+                logger.error(f"MongoDB ping failed: {e}")
+                self._connected = False
+                self._client = None  # Force reconnection
+
+        return self._connected
+
+    def get_collection(self, name: str):
+        """Get collection from the centralized database"""
+        if self._db is None:
+            raise RuntimeError("Database not connected. Call connect() first.")
+        return self._db[name]
+
+    def get_db(self, name: str):
+        """Get a specific database from the client instance"""
+        if self._client is None:
+            raise RuntimeError("Database not connected. Call connect() first.")
+        return self._client[name]
+
+    @property
+    def users(self):
+        """Legacy access for compatibility with 'users' collection"""
+        return self.get_collection("users")
+
+    @property
+    def users_db(self):
+        """Legacy access for compatibility with 'users_db' collection"""
+        return self.get_collection("users_db")
+
+    async def create_index(self, collection_name: str, keys: List[tuple], unique: bool = False, sparse: bool = False):
+        """Utility to ensure indexes exist for performance"""
+        try:
+            collection = self.get_collection(collection_name)
+            await collection.create_index(keys, unique=unique, sparse=sparse)
+            logger.info(f"Index ensured for {collection_name}: {keys}")
+        except Exception as e:
+            logger.error(f"Failed to create index for {collection_name}: {e}")
+
+    async def ensure_indexes(self):
+        """Automate the creation of critical performance indexes"""
+        if not await self.is_connected():
+            return
+
+        # Unique index for users in 'users' collection
+        await self.create_index("users", [("user_id", 1)], unique=True)
+        await self.create_index("users", [("user", 1)], unique=True, sparse=True)
+
+        # Unique index for users in 'users_db' collection
+        await self.create_index("users_db", [("user", 1)], unique=True)
+
+        # Index for admin settings
+        await self.create_index("admin", [("key", 1)], unique=True)
+
+# Global singleton
+db = Database()
 
 @dataclass
 class AudioFeatures:
