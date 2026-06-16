@@ -1,22 +1,24 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
     
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
-        """Get user by ID"""
+        """Get user by ID with backward compatibility for 'user' key"""
         if not await db.is_connected():
             return None
         
-        collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        collection = db.users
+        # Search for both user_id (new) and user (old)
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
-        """Create new user"""
+        """Create new user or update existing"""
         if not await db.is_connected():
             return {}
         
@@ -32,7 +34,8 @@ class UserDB:
             "last_active": datetime.now()
         }
         
-        collection = db.get_collection("users")
+        collection = db.users
+        # Upsert by user_id
         await collection.update_one(
             {"user_id": user_id},
             {"$set": user_data},
@@ -42,13 +45,13 @@ class UserDB:
     
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
-        """Update user statistics"""
+        """Update user statistics using native increment"""
         if not await db.is_connected():
             return
         
-        collection = db.get_collection("users")
+        collection = db.users
         await collection.update_one(
-            {"user_id": user_id},
+            {"$or": [{"user_id": user_id}, {"user": user_id}]},
             {
                 "$inc": {
                     "download_count": 1,
@@ -60,12 +63,21 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
+        """Get all users (Optimized: only if really needed, consider distinct/count instead)"""
         if not await db.is_connected():
             return []
         
-        collection = db.get_collection("users")
+        collection = db.users
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Optimized: Perform server-side counting with optional filters"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.users
+        return await collection.count_documents(filters or {})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
@@ -75,7 +87,7 @@ class UserDB:
             return {}
         
         return {
-            "user_id": user.get("user_id"),
+            "user_id": user.get("user_id") or user.get("user"),
             "username": user.get("username"),
             "download_count": user.get("download_count", 0),
             "total_size_processed": user.get("total_size_processed", 0),
