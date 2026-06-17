@@ -1,0 +1,3 @@
+## 2025-06-17 - MongoDB In-Memory Aggregation Anti-pattern
+**Learning:** Fetching all documents from a collection just to count them or perform existence checks is a massive performance bottleneck. O(N) in-memory processing in the application layer scales poorly compared to native MongoDB operators like `count_documents`, `distinct`, and `find_one`. Additionally, not using connection pooling (creating new clients) adds significant latency and resource overhead.
+**Action:** Always prefer native MongoDB operators for aggregation and existence checks. Use a centralized database singleton to manage connection pooling via `motor.motor_asyncio`.

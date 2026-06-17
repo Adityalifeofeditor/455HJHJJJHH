@@ -13,7 +13,8 @@ ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", str(OWNER_ID)).split() if x]
 
 # Database
 MONGO_URI = os.getenv("MONGO_URI", "mongodb+srv://adam822728:iP9ESt5vyfwDRxNB@cluster0.r82vfuz.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
-DB_NAME = os.getenv("DB_NAME", "audio_bot")
+MONGO_DB = MONGO_URI # For backward compatibility
+DB_NAME = os.getenv("DB_NAME", "users") # Standardized to match existing legacy DB
 
 # Paths
 DOWNLOAD_DIR = "downloads"
