@@ -1,47 +1,37 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
-
-# ----------------------------------------------------------- #
+# Legacy usersdb.py refactored for performance
+# Using native MongoDB operations instead of in-memory O(N) checks
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+    """Get all user IDs - Optimized using distinct"""
+    if not await db.is_connected():
+        return []
+    collection = db.get_collection("users_db")
+    return await collection.distinct("user")
 
-# ----------------------------------------------------------- #
+async def get_user(user_id):
+    """Check if user exists - Optimized O(1)"""
+    if not await db.is_connected():
+        return False
+    collection = db.get_collection("users_db")
+    user = await collection.find_one({"user": user_id})
+    return user is not None
 
-async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
-    
-# ----------------------------------------------------------- #
+async def add_user(user_id):
+    """Add user - Optimized with upsert"""
+    if not await db.is_connected():
+        return
+    collection = db.get_collection("users_db")
+    await collection.update_one(
+        {"user": user_id},
+        {"$set": {"user": user_id}},
+        upsert=True
+    )
 
-async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
-
-# ----------------------------------------------------------- #
-
-async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+async def del_user(user_id):
+    """Delete user - Optimized"""
+    if not await db.is_connected():
+        return
+    collection = db.get_collection("users_db")
+    await collection.delete_one({"user": user_id})

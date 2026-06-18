@@ -1,9 +1,11 @@
 import json
-import subprocess
 import asyncio
+import time
+import logging
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
+import motor.motor_asyncio
+from config import MONGO_URI, DB_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +191,45 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    def __init__(self):
+        self._client = motor.motor_asyncio.AsyncIOMotorClient(MONGO_URI)
+        self.db = self._client[DB_NAME]
+        self.start_time = time.time()
+        self._connected = False
+        self._last_ping = 0
+
+    async def is_connected(self):
+        if self._connected and time.time() - self._last_ping < 30:
+            return True
+        try:
+            await self.db.command("ping")
+            self._connected = True
+            self._last_ping = time.time()
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self._connected = False
+            return False
+
+    def get_collection(self, name: str):
+        return self.db[name]
+
+    async def create_index(self, collection_name, key, unique=False, sparse=False):
+        collection = self.get_collection(collection_name)
+        await collection.create_index(key, unique=unique, sparse=sparse)
+
+    @property
+    def users(self):
+        return self.db.users
+
+    @property
+    def users_db(self):
+        return self.db.users_db
+
+db = Database()
+
+async def ensure_indexes():
+    await db.create_index("users", "user_id", unique=True)
+    await db.create_index("users_db", "user", unique=True)

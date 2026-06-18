@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -12,7 +13,8 @@ class UserDB:
             return None
         
         collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        # Try both user_id and legacy user field
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
@@ -66,21 +68,22 @@ class UserDB:
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
-    
+
     @staticmethod
-    async def get_user_stats(user_id: int) -> Dict:
-        """Get user statistics"""
-        user = await UserDB.get_user(user_id)
-        if not user:
-            return {}
-        
-        return {
-            "user_id": user.get("user_id"),
-            "username": user.get("username"),
-            "download_count": user.get("download_count", 0),
-            "total_size_processed": user.get("total_size_processed", 0),
-            "is_premium": user.get("is_premium", False),
-            "is_banned": user.get("is_banned", False),
-            "joined_at": user.get("joined_at"),
-            "last_active": user.get("last_active")
-        }
+    async def count_users(filters: Dict = None) -> int:
+        """Count users with optional filters"""
+        if not await db.is_connected():
+            return 0
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs efficiently"""
+        if not await db.is_connected():
+            return []
+        collection = db.get_collection("users")
+        # Get IDs from both users and users_db for compatibility
+        ids = await collection.distinct("user_id")
+        legacy_ids = await db.get_collection("users_db").distinct("user")
+        return list(set(ids + legacy_ids))
