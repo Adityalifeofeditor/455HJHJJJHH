@@ -1,11 +1,49 @@
+import time
+import logging
 import json
-import subprocess
 import asyncio
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
+
+# --- Database Logic ---
+
+class Database:
+    """Centralized MongoDB database management"""
+
+    def __init__(self):
+        self.client = AsyncIOMotorClient(config.MONGO_URI)
+        self.db = self.client[config.DB_NAME]
+        self.start_time = time.time()
+        self.connected = False
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected"""
+        try:
+            # Ping database to check connection
+            await self.client.admin.command('ping')
+            self.connected = True
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self.connected = False
+            return False
+
+    def get_collection(self, name: str):
+        """Get MongoDB collection"""
+        return self.db[name]
+
+    def get_db(self, name: str):
+        """Get database by name"""
+        return self.client[name]
+
+# Global database instance
+db = Database()
+
+# --- Audio Extraction Logic (Restored) ---
 
 @dataclass
 class AudioFeatures:
@@ -118,74 +156,3 @@ class AudioFeatureExtractor:
         except Exception as e:
             logger.error(f"Error extracting audio features: {e}")
             return None
-    
-    @staticmethod
-    def get_audio_summary(features: AudioFeatures) -> str:
-        """Generate human-readable audio summary"""
-        summary = []
-        
-        # Basic info
-        summary.append(f"🎵 **Audio Information**")
-        summary.append(f"📏 Duration: `{features.duration:.2f}s`")
-        summary.append(f"📊 Bitrate: `{features.bitrate} kbps`")
-        summary.append(f"📁 Format: `{features.format.upper()}`")
-        summary.append(f"🎚 Channels: `{features.channels}`")
-        summary.append(f"📈 Sample Rate: `{features.sample_rate} Hz`")
-        summary.append(f"💾 Size: `{features.size / 1024 / 1024:.2f} MB`")
-        summary.append(f"🎚 Quality: `{'Lossless' if features.is_lossless else 'Lossy'}`")
-        
-        # Metadata
-        if features.metadata:
-            summary.append("\n📋 **Metadata:**")
-            for key, value in features.metadata.items():
-                summary.append(f"• {key.title()}: `{value}`")
-        
-        return "\n".join(summary)
-    
-    @staticmethod
-    def get_compression_recommendation(features: AudioFeatures) -> Dict[str, Any]:
-        """Recommend compression settings based on audio features"""
-        recommendations = {
-            'recommended_bitrate': '128k',
-            'quality_score': 0,
-            'suggested_actions': []
-        }
-        
-        # Quality score calculation (0-100)
-        score = 0
-        
-        # Bitrate scoring
-        if features.bitrate >= 320:
-            score += 40
-        elif features.bitrate >= 256:
-            score += 30
-        elif features.bitrate >= 192:
-            score += 20
-        elif features.bitrate >= 128:
-            score += 10
-        
-        # Format scoring
-        if features.is_lossless:
-            score += 30
-            recommendations['suggested_actions'].append('Convert from lossless format')
-        
-        # Duration scoring
-        if features.duration > 300:  # >5 minutes
-            recommendations['suggested_actions'].append('Long audio - consider splitting')
-        
-        # Channel scoring
-        if features.channels > 2:
-            score += 10
-            recommendations['suggested_actions'].append('Multi-channel audio detected')
-        
-        recommendations['quality_score'] = min(100, score)
-        
-        # Bitrate recommendation
-        if features.bitrate >= 256:
-            recommendations['recommended_bitrate'] = '192k'
-        elif features.bitrate >= 192:
-            recommendations['recommended_bitrate'] = '128k'
-        else:
-            recommendations['recommended_bitrate'] = '64k'
-        
-        return recommendations

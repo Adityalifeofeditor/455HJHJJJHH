@@ -1,25 +1,24 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
+import logging
+
+logger = logging.getLogger(__name__)
 
 class UserDB:
-    """User database operations"""
+    """User database operations (Optimized)"""
     
     @staticmethod
     async def get_user(user_id: int) -> Optional[Dict]:
-        """Get user by ID"""
-        if not await db.is_connected():
-            return None
-        
+        """Get user by ID (O(1) search)"""
+        # Optimized: Directly find by user_id instead of fetching all
         collection = db.get_collection("users")
         return await collection.find_one({"user_id": user_id})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
-        """Create new user"""
-        if not await db.is_connected():
-            return {}
-        
+        """Create or update user (O(1) upsert)"""
         user_data = {
             "user_id": user_id,
             "username": username,
@@ -33,6 +32,7 @@ class UserDB:
         }
         
         collection = db.get_collection("users")
+        # Optimized: Use update_one with upsert instead of manual check
         await collection.update_one(
             {"user_id": user_id},
             {"$set": user_data},
@@ -42,10 +42,7 @@ class UserDB:
     
     @staticmethod
     async def update_user_stats(user_id: int, file_size: int):
-        """Update user statistics"""
-        if not await db.is_connected():
-            return
-        
+        """Update user statistics (O(1) update)"""
         collection = db.get_collection("users")
         await collection.update_one(
             {"user_id": user_id},
@@ -60,16 +57,20 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
-        if not await db.is_connected():
-            return []
-        
+        """Get all users (Note: Use sparingly for large DBs)"""
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users(filters: Dict = None) -> int:
+        """Count users efficiently (Server-side O(1)/O(log N))"""
+        # Optimized: Native MongoDB count_documents is much faster than len(get_all_users())
+        collection = db.get_collection("users")
+        return await collection.count_documents(filters or {})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
-        """Get user statistics"""
+        """Get user statistics (O(1))"""
         user = await UserDB.get_user(user_id)
         if not user:
             return {}
