@@ -1,47 +1,42 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
+import logging
 
+logger = logging.getLogger(__name__)
 
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
-
-# ----------------------------------------------------------- #
+# Use the centralized db singleton but target the 'users' database for legacy compatibility
+collection = db.get_db("users").users
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+    """Get all user IDs - Optimized using distinct"""
+    try:
+        return await collection.distinct("user", {"user": {"$gt": 0}})
+    except Exception as e:
+        logger.error(f"Error in get_users: {e}")
+        return []
 
-# ----------------------------------------------------------- #
-
-async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
-    return False
+async def get_user(user_id: int):
+    """Check if user exists - Optimized O(1)"""
+    try:
+        user = await collection.find_one({"user": user_id})
+        return bool(user)
+    except Exception as e:
+        logger.error(f"Error in get_user: {e}")
+        return False
     
-# ----------------------------------------------------------- #
+async def add_user(user_id: int):
+    """Add user - Optimized with upsert"""
+    try:
+        await collection.update_one(
+            {"user": user_id},
+            {"$set": {"user": user_id}},
+            upsert=True
+        )
+    except Exception as e:
+        logger.error(f"Error in add_user: {e}")
 
-async def add_user(user):
-  users = await get_users()
-  if user in users:
-    return
-  else:
-    await db.users.insert_one({"user": user})
-
-# ----------------------------------------------------------- #
-
-async def del_user(user):
-  users = await get_users()
-  if not user in users:
-    return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+async def del_user(user_id: int):
+    """Delete user - Optimized"""
+    try:
+        await collection.delete_one({"user": user_id})
+    except Exception as e:
+        logger.error(f"Error in del_user: {e}")
