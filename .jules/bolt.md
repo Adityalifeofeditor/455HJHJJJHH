@@ -1,0 +1,3 @@
+## 2025-05-15 - Optimized User Database Operations
+**Learning:** Fetching all user documents from MongoDB just to count them or perform existence checks is a major performance anti-pattern. Using native operators like `count_documents`, `find_one`, and `distinct` offloads this processing to the database engine and reduces data transfer by orders of magnitude. Centralized connection pooling via a singleton `Database` class further improves efficiency by reducing connection overhead.
+**Action:** Always prefer native MongoDB aggregation and query operators over in-memory processing for large collections. Use a centralized database handler to ensure efficient resource usage across modules.

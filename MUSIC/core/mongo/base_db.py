@@ -1,11 +1,100 @@
 import json
 import subprocess
 import asyncio
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized MongoDB database connection handler"""
+    def __init__(self):
+        self._client: Optional[AsyncIOMotorClient] = None
+        self._db = None
+        self.connected = False
+        self.start_time = time.time()
+        self._last_ping = 0
+
+    async def connect(self):
+        """Establish connection to MongoDB"""
+        if self.connected and self._client:
+            return
+
+        try:
+            self._client = AsyncIOMotorClient(config.MONGO_URI)
+            self._db = self._client[config.DB_NAME]
+            # Verify connection
+            await self._client.admin.command('ping')
+            self.connected = True
+            self._last_ping = time.time()
+            logger.info("Successfully connected to MongoDB")
+        except Exception as e:
+            logger.error(f"Failed to connect to MongoDB: {e}")
+            self.connected = False
+
+    async def is_connected(self) -> bool:
+        """Check if database is connected with smart caching"""
+        if not self.connected or not self._client:
+            await self.connect()
+            return self.connected
+
+        # Ping every 30 seconds to verify connection
+        now = time.time()
+        if now - self._last_ping > 30:
+            try:
+                await self._client.admin.command('ping')
+                self._last_ping = now
+                self.connected = True
+            except Exception:
+                self.connected = False
+                await self.connect()
+
+        return self.connected
+
+    def get_collection(self, name: str):
+        """Get a collection by name"""
+        if not self._db:
+            self._client = AsyncIOMotorClient(config.MONGO_URI)
+            self._db = self._client[config.DB_NAME]
+        return self._db[name]
+
+    def get_db(self, name: str):
+        """Get a different database using same client"""
+        if not self._client:
+            self._client = AsyncIOMotorClient(config.MONGO_URI)
+        return self._client[name]
+
+    @property
+    def users(self):
+        return self.get_collection("users")
+
+    @property
+    def users_db(self):
+        return self.get_collection("users_db")
+
+    async def ensure_indexes(self):
+        """Ensure critical indexes exist for performance"""
+        if not await self.is_connected():
+            return
+
+        try:
+            # Users collection (audio_bot db)
+            users = self.get_collection("users")
+            await users.create_index("user_id", unique=True, sparse=True)
+
+            # Legacy users_db collection (users db)
+            legacy_users = self.get_db("users").users_db
+            await legacy_users.create_index("user", unique=True, sparse=True)
+
+            logger.info("Database indexes ensured")
+        except Exception as e:
+            logger.warning(f"Could not create indexes: {e}")
+
+db = Database()
 
 @dataclass
 class AudioFeatures:
