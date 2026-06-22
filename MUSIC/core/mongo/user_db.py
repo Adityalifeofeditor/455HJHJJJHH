@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -58,6 +59,27 @@ class UserDB:
             }
         )
     
+    @staticmethod
+    async def count_users() -> int:
+        """Count total users in database (O(1) server-side)"""
+        if not await db.is_connected():
+            return 0
+        return await db.get_collection("users").count_documents({})
+
+    @staticmethod
+    async def count_premium() -> int:
+        """Count premium users in database (O(1) server-side)"""
+        if not await db.is_connected():
+            return 0
+        return await db.get_collection("users").count_documents({"is_premium": True})
+
+    @staticmethod
+    async def count_banned() -> int:
+        """Count banned users in database (O(1) server-side)"""
+        if not await db.is_connected():
+            return 0
+        return await db.get_collection("users").count_documents({"is_banned": True})
+
     @staticmethod
     async def get_all_users() -> List[Dict]:
         """Get all users"""
