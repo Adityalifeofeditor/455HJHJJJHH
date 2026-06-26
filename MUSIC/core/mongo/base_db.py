@@ -1,9 +1,12 @@
 import json
 import subprocess
 import asyncio
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
 import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+import config
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +192,54 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    """Centralized database management"""
+    def __init__(self):
+        self._client = None
+        self._db = None
+        self.connected = False
+        self.start_time = time.time()
+        self._last_ping = 0
+
+    async def connect(self):
+        if not self.connected:
+            try:
+                self._client = AsyncIOMotorClient(config.MONGO_URI)
+                self._db = self._client[config.DB_NAME]
+                await self._client.admin.command('ping')
+                self.connected = True
+                self._last_ping = time.time()
+                logger.info("Connected to MongoDB successfully")
+            except Exception as e:
+                logger.error(f"Failed to connect to MongoDB: {e}")
+                self.connected = False
+
+    async def is_connected(self) -> bool:
+        if not self.connected:
+            await self.connect()
+        elif time.time() - self._last_ping > 30:
+            try:
+                await self._client.admin.command('ping')
+                self._last_ping = time.time()
+            except:
+                self.connected = False
+                await self.connect()
+        return self.connected
+
+    def get_collection(self, name: str):
+        if not self.connected:
+             # In a real app we might want to wait for connection or raise error
+             # For now, returning collection and letting motor handle it
+             if self._db is None:
+                 self._client = AsyncIOMotorClient(config.MONGO_URI)
+                 self._db = self._client[config.DB_NAME]
+        return self._db[name]
+
+    def get_db(self, name: str):
+        if not self.connected:
+            if self._client is None:
+                 self._client = AsyncIOMotorClient(config.MONGO_URI)
+        return self._client[name]
+
+db = Database()
