@@ -1,7 +1,6 @@
-from typing import Dict, List, Optional
+from typing import Dict, List
 from datetime import datetime
 from .base_db import db
-import config
 
 class AdminDB:
     """Admin database operations"""

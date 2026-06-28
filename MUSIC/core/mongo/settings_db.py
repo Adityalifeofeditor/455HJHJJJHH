@@ -1,4 +1,4 @@
-from typing import Dict, Optional, List, Any
+from typing import Dict, List
 from datetime import datetime
 import config
 from motor.motor_asyncio import AsyncIOMotorClient as MongoCli

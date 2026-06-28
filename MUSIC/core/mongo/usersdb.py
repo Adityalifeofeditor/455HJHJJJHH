@@ -37,7 +37,7 @@ async def add_user(user):
 
 async def del_user(user):
   users = await get_users()
-  if not user in users:
+  if user not in users:
     return
   else:
     await db.users.delete_one({"user": user})
