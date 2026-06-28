@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Dict
 from datetime import datetime
 from .base_db import db
 

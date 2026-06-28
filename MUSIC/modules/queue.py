@@ -6,7 +6,7 @@ from typing import Dict, List
 from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from pyrogram.errors import FloodWait, MessageNotModified
-
+from MUSIC import app
 from MUSIC.core.mongo import QueueDB, UserDB, SettingsDB, AdminDB
 from MUSIC.core.processors.audio_processor import AudioProcessor
 from MUSIC.core.processors.file_processor import FileProcessor
@@ -97,9 +97,8 @@ async def stats_command(client: Client, message: Message):
         # Network
         net_io = psutil.net_io_counters()
         
-        # User stats
-        users = await UserDB.get_all_users()
-        total_users = len(users)
+        # User stats (Optimized: Using native MongoDB counts)
+        total_users = await UserDB.count_users()
         
         # Get queue stats
         total_queued = 0  # This would need to be implemented
