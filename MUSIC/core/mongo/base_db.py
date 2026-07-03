@@ -1,11 +1,65 @@
 import json
-import subprocess
+import motor.motor_asyncio
 import asyncio
+import logging
+import time
+from config import MONGO_URI, DB_NAME
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
 
 logger = logging.getLogger(__name__)
+
+class Database:
+    """Centralized MongoDB Connection Handler with Pooling"""
+    def __init__(self):
+        self._client: Optional[motor.motor_asyncio.AsyncIOMotorClient] = None
+        self._db = None
+        self._connected = False
+        self._last_ping = 0
+
+    async def connect(self):
+        """Establish async connection to MongoDB"""
+        if not self._connected:
+            try:
+                # Motor handles connection pooling automatically
+                self._client = motor.motor_asyncio.AsyncIOMotorClient(MONGO_URI)
+                self._db = self._client[DB_NAME]
+                # Fast ping to verify connection
+                await self._db.command("ping")
+                self._connected = True
+                self._last_ping = time.time()
+                logger.info("⚡ Database connected successfully")
+            except Exception as e:
+                logger.error(f"❌ Database connection failed: {e}")
+                self._connected = False
+
+    async def is_connected(self) -> bool:
+        """Verify connection health with smart caching"""
+        if not self._connected:
+            await self.connect()
+
+        # Only ping every 30s to avoid overhead
+        if time.time() - self._last_ping > 30:
+            try:
+                await self._db.command("ping")
+                self._last_ping = time.time()
+                return True
+            except Exception:
+                self._connected = False
+                await self.connect()
+
+        return self._connected
+
+    def get_collection(self, name: str):
+        """Retrieve collection from the centralized database"""
+        if self._db is None:
+            # Fallback for sync initialization if needed, Motor is lazy anyway
+            self._client = motor.motor_asyncio.AsyncIOMotorClient(MONGO_URI)
+            self._db = self._client[DB_NAME]
+        return self._db[name]
+
+# Singleton instance
+db = Database()
 
 @dataclass
 class AudioFeatures:
@@ -38,11 +92,9 @@ class AudioFeatureExtractor:
     async def extract(file_path: str) -> Optional[AudioFeatures]:
         """Extract audio features from file"""
         try:
-            # Get basic file info
             import os
             size = os.path.getsize(file_path)
             
-            # Extract audio info using ffprobe
             cmd = [
                 'ffprobe',
                 '-v', 'quiet',
@@ -76,19 +128,14 @@ class AudioFeatureExtractor:
             if not audio_stream:
                 return None
             
-            # Extract features
             format_info = data.get('format', {})
             duration = float(format_info.get('duration', 0))
             bitrate = int(format_info.get('bit_rate', 0)) // 1000  # Convert to kbps
             
-            # Determine format
             file_format = format_info.get('format_name', '').split(',')[0]
-            
-            # Get audio-specific features
             channels = int(audio_stream.get('channels', 2))
             sample_rate = int(audio_stream.get('sample_rate', 44100))
             
-            # Extract metadata
             metadata = {
                 'title': format_info.get('tags', {}).get('title'),
                 'artist': format_info.get('tags', {}).get('artist'),
@@ -98,10 +145,7 @@ class AudioFeatureExtractor:
                 'encoder': format_info.get('tags', {}).get('encoder'),
             }
             
-            # Clean None values
             metadata = {k: v for k, v in metadata.items() if v}
-            
-            # Determine if lossless
             is_lossless = file_format in ['flac', 'wav', 'alac']
             
             return AudioFeatures(
@@ -122,26 +166,24 @@ class AudioFeatureExtractor:
     @staticmethod
     def get_audio_summary(features: AudioFeatures) -> str:
         """Generate human-readable audio summary"""
-        summary = []
+        summary = [
+            "🎵 **Audio Information**",
+            f"📏 Duration: `{features.duration:.2f}s`",
+            f"📊 Bitrate: `{features.bitrate} kbps`",
+            f"📁 Format: `{features.format.upper()}`",
+            f"🎚 Channels: `{features.channels}`",
+            f"📈 Sample Rate: `{features.sample_rate} Hz`",
+            f"💾 Size: `{features.size / 1024 / 1024:.2f} MB`",
+            f"🎚 Quality: `{'Lossless' if features.is_lossless else 'Lossy'}`"
+        ]
         
-        # Basic info
-        summary.append(f"🎵 **Audio Information**")
-        summary.append(f"📏 Duration: `{features.duration:.2f}s`")
-        summary.append(f"📊 Bitrate: `{features.bitrate} kbps`")
-        summary.append(f"📁 Format: `{features.format.upper()}`")
-        summary.append(f"🎚 Channels: `{features.channels}`")
-        summary.append(f"📈 Sample Rate: `{features.sample_rate} Hz`")
-        summary.append(f"💾 Size: `{features.size / 1024 / 1024:.2f} MB`")
-        summary.append(f"🎚 Quality: `{'Lossless' if features.is_lossless else 'Lossy'}`")
-        
-        # Metadata
         if features.metadata:
             summary.append("\n📋 **Metadata:**")
             for key, value in features.metadata.items():
                 summary.append(f"• {key.title()}: `{value}`")
         
         return "\n".join(summary)
-    
+
     @staticmethod
     def get_compression_recommendation(features: AudioFeatures) -> Dict[str, Any]:
         """Recommend compression settings based on audio features"""
@@ -151,41 +193,27 @@ class AudioFeatureExtractor:
             'suggested_actions': []
         }
         
-        # Quality score calculation (0-100)
         score = 0
+        if features.bitrate >= 320: score += 40
+        elif features.bitrate >= 256: score += 30
+        elif features.bitrate >= 192: score += 20
+        elif features.bitrate >= 128: score += 10
         
-        # Bitrate scoring
-        if features.bitrate >= 320:
-            score += 40
-        elif features.bitrate >= 256:
-            score += 30
-        elif features.bitrate >= 192:
-            score += 20
-        elif features.bitrate >= 128:
-            score += 10
-        
-        # Format scoring
         if features.is_lossless:
             score += 30
             recommendations['suggested_actions'].append('Convert from lossless format')
         
-        # Duration scoring
-        if features.duration > 300:  # >5 minutes
+        if features.duration > 300:
             recommendations['suggested_actions'].append('Long audio - consider splitting')
         
-        # Channel scoring
         if features.channels > 2:
             score += 10
             recommendations['suggested_actions'].append('Multi-channel audio detected')
         
         recommendations['quality_score'] = min(100, score)
         
-        # Bitrate recommendation
-        if features.bitrate >= 256:
-            recommendations['recommended_bitrate'] = '192k'
-        elif features.bitrate >= 192:
-            recommendations['recommended_bitrate'] = '128k'
-        else:
-            recommendations['recommended_bitrate'] = '64k'
+        if features.bitrate >= 256: recommendations['recommended_bitrate'] = '192k'
+        elif features.bitrate >= 192: recommendations['recommended_bitrate'] = '128k'
+        else: recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
