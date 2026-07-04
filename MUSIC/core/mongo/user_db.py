@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 from datetime import datetime
+import config
 from .base_db import db
 
 class UserDB:
@@ -11,8 +12,9 @@ class UserDB:
         if not await db.is_connected():
             return None
         
+        # Supporting both 'user' and 'user_id' keys for compatibility
         collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
@@ -48,7 +50,7 @@ class UserDB:
         
         collection = db.get_collection("users")
         await collection.update_one(
-            {"user_id": user_id},
+            {"$or": [{"user_id": user_id}, {"user": user_id}]},
             {
                 "$inc": {
                     "download_count": 1,
@@ -66,6 +68,28 @@ class UserDB:
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs using high-performance distinct operator"""
+        if not await db.is_connected():
+            return []
+
+        collection = db.get_collection("users")
+        # Try both common user ID field names
+        user_ids = await collection.distinct("user_id")
+        if not user_ids:
+            user_ids = await collection.distinct("user")
+        return list(set(user_ids))
+
+    @staticmethod
+    async def count_users(query: Dict = None) -> int:
+        """Count users using server-side aggregation"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(query or {})
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
@@ -75,7 +99,7 @@ class UserDB:
             return {}
         
         return {
-            "user_id": user.get("user_id"),
+            "user_id": user.get("user_id") or user.get("user"),
             "username": user.get("username"),
             "download_count": user.get("download_count", 0),
             "total_size_processed": user.get("total_size_processed", 0),
