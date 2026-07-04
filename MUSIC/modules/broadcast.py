@@ -1,19 +1,23 @@
 import asyncio
+import traceback
+import logging
 from pyrogram import filters
+from pyrogram.errors import FloodWait, InputUserDeactivated, UserIsBlocked, PeerIdInvalid
 from config import OWNER_ID
 from MUSIC import app
-from MUSIC.MUSIC.core.mongo.usersdb import get_users
+from MUSIC.core.mongo import UserDB
 
-
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------- #
 
 async def send_msg(user_id, message):
     try:
         await message.copy(chat_id=user_id)
+        return 200, None
     except FloodWait as e:
         await asyncio.sleep(e.x)
-        return send_msg(user_id, message)
+        return await send_msg(user_id, message)
     except InputUserDeactivated:
         return 400, f"{user_id} : deactivated\n"
     except UserIsBlocked:
@@ -31,26 +35,50 @@ async def broadcast(_, message):
     if not message.reply_to_message:
         await message.reply_text("ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ᴛᴏ ʙʀᴏᴀᴅᴄᴀsᴛ ɪᴛ.")
         return    
+
     exmsg = await message.reply_text("sᴛᴀʀᴛᴇᴅ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ!")
-    all_users = (await get_users()) or {}
+
+    # Optimized: Get only user IDs, not full user documents
+    all_users = await UserDB.get_all_user_ids()
+    total_users = len(all_users)
+
     done_users = 0
     failed_users = 0
     
-    for user in all_users:
+    for user_id in all_users:
         try:
-            await send_msg(user, message.reply_to_message)
-            done_users += 1
+            status, _ = await send_msg(user_id, message.reply_to_message)
+            if status == 200:
+                done_users += 1
+            else:
+                failed_users += 1
+
+            # Small sleep to avoid instant flood
             await asyncio.sleep(0.1)
         except Exception:
-            pass
             failed_users += 1
+
+        # Update progress every 20 users
+        if (done_users + failed_users) % 20 == 0:
+            try:
+                await exmsg.edit_text(
+                    f"**ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ɪɴ ᴘʀᴏɢʀᴇss...**\n\n"
+                    f"✅ **sᴜᴄᴄᴇss:** `{done_users}`\n"
+                    f"❌ **ғᴀɪʟᴇᴅ:** `{failed_users}`\n"
+                    f"📊 **ᴛᴏᴛᴀʟ:** `{total_users}`"
+                )
+            except:
+                pass
+
     if failed_users == 0:
         await exmsg.edit_text(
-            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**",
+            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛᴇᴅ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**",
         )
     else:
         await exmsg.edit_text(
-            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**\n\n**ɴᴏᴛᴇ:-** `ᴅᴜᴇ ᴛᴏ sᴏᴍᴇ ɪssᴜᴇ ᴄᴀɴ'ᴛ ᴀʙʟᴇ ᴛᴏ ʙʀᴏᴀᴅᴄᴀsᴛ` `{failed_users}` **ᴜsᴇʀs**",
+            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛᴇᴅ ✅**\n\n"
+            f"**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ:** `{done_users}` **ᴜsᴇʀs**\n"
+            f"**ғᴀɪʟᴇᴅ ᴛᴏ sᴇɴᴅ:** `{failed_users}` **ᴜsᴇʀs**",
         )
 
 
@@ -58,29 +86,38 @@ async def broadcast(_, message):
         
 @app.on_message(filters.command("announce") & filters.user(OWNER_ID))
 async def announced(_, message):
-    if message.reply_to_message:
-      to_send=message.reply_to_message.id
     if not message.reply_to_message:
       return await message.reply_text("Reply To Some Post To Broadcast")
-    users = await get_users() or []
-    print(users)
-    failed_user = 0
+
+    to_send = message.reply_to_message.id
+    exmsg = await message.reply_text("sᴛᴀʀᴛᴇᴅ ᴀɴɴᴏᴜɴᴄɪɴɢ!")
+
+    # Optimized: Use server-side distinct for user IDs
+    users = await UserDB.get_all_user_ids()
+    total_users = len(users)
+
+    done_users = 0
+    failed_users = 0
   
-    for user in users:
+    for user_id in users:
       try:
-        await _.forward_messages(chat_id=int(user), from_chat_id=message.chat.id, message_ids=to_send)
-        await asyncio.sleep(1)
-      except Exception as e:
-        failed_user += 1
+        await _.forward_messages(
+            chat_id=int(user_id),
+            from_chat_id=message.chat.id,
+            message_ids=to_send
+        )
+        done_users += 1
+        await asyncio.sleep(0.5) # Announce is usually heavier
+      except Exception:
+        failed_users += 1
           
     if failed_users == 0:
         await exmsg.edit_text(
-            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**",
+            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ᴀɴɴᴏᴜɴᴄᴇᴅ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**",
         )
     else:
         await exmsg.edit_text(
-            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ʙʀᴏᴀᴅᴄᴀsᴛɪɴɢ ✅**\n\n**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ** `{done_users}` **ᴜsᴇʀs**\n\n**ɴᴏᴛᴇ:-** `ᴅᴜᴇ ᴛᴏ sᴏᴍᴇ ɪssᴜᴇ ᴄᴀɴ'ᴛ ᴀʙʟᴇ ᴛᴏ ʙʀᴏᴀᴅᴄᴀsᴛ` `{failed_users}` **ᴜsᴇʀs**",
+            f"**sᴜᴄᴄᴇssғᴜʟʟʏ ᴀɴɴᴏᴜɴᴄᴇᴅ ✅**\n\n"
+            f"**sᴇɴᴛ ᴍᴇssᴀɢᴇ ᴛᴏ:** `{done_users}` **ᴜsᴇʀs**\n"
+            f"**ғᴀɪʟᴇᴅ ᴛᴏ sᴇɴᴅ:** `{failed_users}` **ᴜsᴇʀs**",
         )
-
-
-
