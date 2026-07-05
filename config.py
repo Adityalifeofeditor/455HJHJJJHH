@@ -1,19 +1,33 @@
 import os
 from typing import List
 
-# Bot Configuration
-API_ID = int(os.getenv("API_ID", 27169529))
-API_HASH = os.getenv("API_HASH", "5d67602a4e0bbfabe669c0febeaf63b6")
-BOT_TOKEN = os.getenv("BOT_TOKEN", "8574806355:AAGOXL5nDpzMvaEdhBAR_4vw3N2NXDABuJs")
+class Config:
+    # Bot Configuration
+    API_ID = int(os.getenv("API_ID", 27169529))
+    API_HASH = os.getenv("API_HASH", "5d67602a4e0bbfabe669c0febeaf63b6")
+    BOT_TOKEN = os.getenv("BOT_TOKEN", "") # REDACTED
 
-# Owner & Admins
-OWNER_ID = int(os.getenv("OWNER_ID", 6441347235))
-BOT_OWNER_ID = int(os.getenv("BOT_OWNER_ID", 6441347235))
-ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", str(OWNER_ID)).split() if x]
+    # Owner & Admins
+    OWNER_ID = int(os.getenv("OWNER_ID", 6441347235))
+    BOT_OWNER_ID = int(os.getenv("BOT_OWNER_ID", 6441347235))
+    ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", str(OWNER_ID)).split() if x]
 
-# Database
-MONGO_URI = os.getenv("MONGO_URI", "mongodb+srv://adam822728:iP9ESt5vyfwDRxNB@cluster0.r82vfuz.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0")
-DB_NAME = os.getenv("DB_NAME", "audio_bot")
+    # Database
+    MONGO_URI = os.getenv("MONGO_URI", "") # REDACTED
+    DB_NAME = os.getenv("DB_NAME", "audio_bot")
+
+# Global variables for easy access
+API_ID = Config.API_ID
+API_HASH = Config.API_HASH
+BOT_TOKEN = Config.BOT_TOKEN
+OWNER_ID = Config.OWNER_ID
+BOT_OWNER_ID = Config.BOT_OWNER_ID
+ADMIN_IDS = Config.ADMIN_IDS
+MONGO_URI = Config.MONGO_URI
+DB_NAME = Config.DB_NAME
+
+# Backward compatibility
+MONGO_DB = MONGO_URI
 
 # Paths
 DOWNLOAD_DIR = "downloads"
