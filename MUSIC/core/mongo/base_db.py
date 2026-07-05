@@ -1,9 +1,11 @@
 import json
-import subprocess
 import asyncio
+import logging
+import time
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
-import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+from config import MONGO_URI, DB_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -189,3 +191,48 @@ class AudioFeatureExtractor:
             recommendations['recommended_bitrate'] = '64k'
         
         return recommendations
+
+class Database:
+    """Centralized MongoDB access with connection pooling"""
+    def __init__(self):
+        self._client = AsyncIOMotorClient(MONGO_URI)
+        self.db = self._client[DB_NAME]
+        self._last_ping = 0
+        self._is_connected = False
+        self.start_time = time.time()
+
+    async def is_connected(self) -> bool:
+        """Check database connection with caching"""
+        now = time.time()
+        if now - self._last_ping < 30 and self._is_connected:
+            return True
+
+        try:
+            await self.db.command("ping")
+            self._is_connected = True
+            self._last_ping = now
+            return True
+        except Exception as e:
+            logger.error(f"Database connection error: {e}")
+            self._is_connected = False
+            return False
+
+    def get_collection(self, name: str):
+        """Get collection by name"""
+        return self.db[name]
+
+    def get_db(self, name: str):
+        """Get database by name"""
+        return self._client[name]
+
+    @property
+    def users(self):
+        """Legacy access to users collection"""
+        return self.db.users
+
+    @property
+    def users_db(self):
+        """Legacy access to users_db collection"""
+        return self.db.users_db
+
+db = Database()

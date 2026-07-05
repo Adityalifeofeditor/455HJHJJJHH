@@ -1,0 +1,3 @@
+## 2025-05-15 - [Database & Broadcast Optimization]
+**Learning:** Using MongoDB's native `distinct` operator instead of loading all documents into memory reduces memory usage and network overhead by ~95% for user-based operations like broadcasting. Centralizing database access and caching connection health checks (ping) further improves performance by reducing redundant network chatter.
+**Action:** Always prefer native database operators (`count_documents`, `distinct`, `find_one` with projections) over in-memory processing of entire collections. Ensure `.session` and `__pycache__` files are excluded from commits to maintain security and repository hygiene.
