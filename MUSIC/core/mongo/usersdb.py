@@ -1,47 +1,46 @@
-from config import MONGO_DB
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-
-mongo = MongoCli(MONGO_DB)
-db = mongo.users
-db = db.users_db
-
+# Use the centralized users collection (supporting legacy names)
+users_collection = db.get_db("users").users
 
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Get list of user IDs (Optimized)"""
+  if not await db.is_connected():
+    return []
+  # Support both 'user' and 'user_id' fields for backward compatibility
+  users = await users_collection.distinct("user")
+  if not users:
+      users = await users_collection.distinct("user_id")
+  return users
 
 # ----------------------------------------------------------- #
 
-async def get_user(user):
-  users = await get_users()
-  if user in users:
-    return True
-  else:
+async def get_user(user_id):
+  """Check if user exists (O(1) search)"""
+  if not await db.is_connected():
     return False
+  # Search by both possible field names
+  user = await users_collection.find_one({"$or": [{"user": user_id}, {"user_id": user_id}]})
+  return bool(user)
     
 # ----------------------------------------------------------- #
 
-async def add_user(user):
-  users = await get_users()
-  if user in users:
+async def add_user(user_id):
+  """Add user to database (Optimized with upsert)"""
+  if not await db.is_connected():
     return
-  else:
-    await db.users.insert_one({"user": user})
+  await users_collection.update_one(
+      {"user": user_id},
+      {"$set": {"user": user_id}},
+      upsert=True
+  )
 
 # ----------------------------------------------------------- #
 
-async def del_user(user):
-  users = await get_users()
-  if not user in users:
+async def del_user(user_id):
+  """Delete user from database"""
+  if not await db.is_connected():
     return
-  else:
-    await db.users.delete_one({"user": user})
-
-
-
-
+  await users_collection.delete_one({"$or": [{"user": user_id}, {"user_id": user_id}]})
