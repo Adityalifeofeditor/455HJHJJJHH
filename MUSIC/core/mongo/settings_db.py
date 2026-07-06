@@ -1,11 +1,10 @@
 from typing import Dict, Optional, List, Any
 from datetime import datetime
 import config
-from motor.motor_asyncio import AsyncIOMotorClient as MongoCli
+from .base_db import db
 
-mongo = MongoCli(config.MONGO_DB)
-db = mongo.settings
-settings_db = db.settings_db
+# Use the centralized settings database
+settings_db = db.get_db("settings").settings_db
 
 # ----------------------------------------------------------- #
 
@@ -40,6 +39,9 @@ def get_default_settings(user_id: int) -> Dict:
 
 async def get_data(user_id: int) -> Dict:
     """Get user data"""
+    if not await db.is_connected():
+        return get_default_settings(user_id)
+
     data = await settings_db.find_one({"_id": user_id})
     
     if not data:
@@ -57,6 +59,9 @@ async def get_data(user_id: int) -> Dict:
 
 async def update_settings(user_id: int, updates: Dict):
     """Update user settings"""
+    if not await db.is_connected():
+        return
+
     updates["updated_at"] = datetime.now()
     updates["_id"] = user_id
     

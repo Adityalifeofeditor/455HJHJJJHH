@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -12,7 +13,8 @@ class UserDB:
             return None
         
         collection = db.get_collection("users")
-        return await collection.find_one({"user_id": user_id})
+        # Support legacy 'user' field
+        return await collection.find_one({"$or": [{"user_id": user_id}, {"user": user_id}]})
     
     @staticmethod
     async def create_user(user_id: int, username: str = None) -> Dict:
@@ -48,7 +50,7 @@ class UserDB:
         
         collection = db.get_collection("users")
         await collection.update_one(
-            {"user_id": user_id},
+            {"$or": [{"user_id": user_id}, {"user": user_id}]},
             {
                 "$inc": {
                     "download_count": 1,
@@ -60,12 +62,24 @@ class UserDB:
     
     @staticmethod
     async def get_all_users() -> List[Dict]:
-        """Get all users"""
+        """Get all users (inefficient for large datasets)"""
         if not await db.is_connected():
             return []
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs using optimized distinct operator"""
+        if not await db.is_connected():
+            return []
+
+        collection = db.get_collection("users")
+        user_ids = await collection.distinct("user_id")
+        if not user_ids:
+            user_ids = await collection.distinct("user")
+        return user_ids
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
@@ -75,7 +89,7 @@ class UserDB:
             return {}
         
         return {
-            "user_id": user.get("user_id"),
+            "user_id": user.get("user_id") or user.get("user"),
             "username": user.get("username"),
             "download_count": user.get("download_count", 0),
             "total_size_processed": user.get("total_size_processed", 0),
