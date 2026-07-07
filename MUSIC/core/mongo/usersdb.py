@@ -10,10 +10,8 @@ db = db.users_db
 # ----------------------------------------------------------- #
 
 async def get_users():
-  user_list = []
-  async for user in db.users.find({"user": {"$gt": 0}}):
-    user_list.append(user['user'])
-  return user_list
+  """Optimized legacy get_users using native distinct"""
+  return await db.users.distinct("user")
 
 # ----------------------------------------------------------- #
 

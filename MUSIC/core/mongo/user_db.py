@@ -66,6 +66,27 @@ class UserDB:
         
         collection = db.get_collection("users")
         return await collection.find({}).to_list(length=None)
+
+    @staticmethod
+    async def count_users(query: Optional[Dict] = None) -> int:
+        """Count users matching query"""
+        if not await db.is_connected():
+            return 0
+
+        if query is None:
+            query = {}
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(query)
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs using native distinct for performance"""
+        if not await db.is_connected():
+            return []
+
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
     
     @staticmethod
     async def get_user_stats(user_id: int) -> Dict:
