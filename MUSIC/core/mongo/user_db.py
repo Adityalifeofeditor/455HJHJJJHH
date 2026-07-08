@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from .base_db import db
+import config
 
 class UserDB:
     """User database operations"""
@@ -58,6 +59,24 @@ class UserDB:
             }
         )
     
+    @staticmethod
+    async def count_users(filter: Optional[Dict] = None) -> int:
+        """Count users with optional filter (⚡ Optimized: Native MongoDB Count)"""
+        if not await db.is_connected():
+            return 0
+
+        collection = db.get_collection("users")
+        return await collection.count_documents(filter or {})
+
+    @staticmethod
+    async def get_all_user_ids() -> List[int]:
+        """Get all user IDs (⚡ Optimized: Native MongoDB Distinct)"""
+        if not await db.is_connected():
+            return []
+
+        collection = db.get_collection("users")
+        return await collection.distinct("user_id")
+
     @staticmethod
     async def get_all_users() -> List[Dict]:
         """Get all users"""
